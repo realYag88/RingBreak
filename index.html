@@ -86,9 +86,13 @@ const CFG = {
   PUSH_SPEED: 2,       // リングが押し出される速さ(本/秒)
   HP_PER_MIN: 1,       // 1分ごとに新しいリングの硬さが上がる量
   DANGER_R: 142,       // ブロックがここに届いたら、残機1つで最外周を壊す(残機0ならゲームオーバー)
-  // 特殊ブロック
-  SPECIAL_RATE: 0.3,   // リングが1本生まれるたびに、最外周に特殊ブロックが出る確率
-  SPECIAL_W: { outer: 3, diag: 2, cross: 1 }, // 種類ごとの出やすさ
+  // カプセル
+  CAPSULE_RATE: 0.06,  // ブロックを壊した時にカプセルが出る確率(一斉破壊では出ない)
+  CAPSULE_R: 7,        // カプセルの半径
+  CAPSULE_W: { outer: 3, diag: 2, cross: 1, life: 2, omni: 2, barrier: 3 }, // 種類ごとの出やすさ
+  OMNI_TIME: 10,       // 全方位パドルの秒数
+  BARRIER_R: 175,      // バリアの半径
+  BARRIER_DUP_SCORE: 50, // バリアを持っている時に拾った時のスコア
   LINE_HALF: 7,        // 対角線・十字で壊す帯の片側の幅
   BURST_TIME: 0.3,     // 一斉に壊れる演出の長さ(秒)
   SUBSTEPS: 6,         // 1フレームの物理計算の分割数
@@ -144,7 +148,8 @@ let state = 'home';
 let score = 0, lives = CFG.LIVES, best = 0, elapsed = 0;
 let level = 1, xp = 0, xpNext = CFG.XP_FIRST;
 let paddleA = Math.PI / 2;
-let balls = [], orbs = [], shots = [], blocks = [];
+let balls = [], orbs = [], shots = [], blocks = [], capsules = [];
+let omni = 0, barrier = false, barrierFlash = 0;
 let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
@@ -221,7 +226,7 @@ function splitIfLong(s, list) {
   for (const b of list) {
     if (b.step * rm > CFG.SEG_LEN) {
       const h = b.step / 2;
-      out.push({ ...b, a: b.a - h / 2, step: h }, { ...b, a: b.a + h / 2, step: h, sp: null });
+      out.push({ ...b, a: b.a - h / 2, step: h }, { ...b, a: b.a + h / 2, step: h });
     } else out.push(b);
   }
   return out;
@@ -245,16 +250,6 @@ function spawnRing() {
   // 中心から新しいリング
   const hp = 1 + Math.floor(elapsed / 60) * CFG.HP_PER_MIN;
   for (const b of newRing(-1, hp)) { b.ts = 0; blocks.push(b); }
-  // 最外周に特殊ブロック
-  if (Math.random() < CFG.SPECIAL_RATE) {
-    const outer = outerRing().filter(b => !b.sp);
-    if (outer.length) {
-      const W = CFG.SPECIAL_W;
-      let r = Math.random() * (W.outer + W.diag + W.cross);
-      const sp = (r -= W.outer) < 0 ? 'outer' : (r -= W.diag) < 0 ? 'diag' : 'cross';
-      outer[Math.floor(Math.random() * outer.length)].sp = sp;
-    }
-  }
 }
 // 最外周のリング(押し出し先の段で数える)
 function outerRing() {
@@ -267,9 +262,10 @@ const ringInterval = () => Math.max(CFG.INTERVAL_MIN, CFG.RING_INTERVAL - CFG.IN
 // ===== 進行 =====
 function readyBall() {
   state = 'ready';
-  for (const [b] of bursts) breakBlock(b);
+  for (const [b] of bursts) breakBlock(b, true);
   bursts = [];
-  orbs = []; shots = [];
+  orbs = []; shots = []; capsules = [];
+  omni = 0;
   balls = [{ x: 0, y: 0, vx: 0, vy: 0, trail: [], pierce: 0 }];
   stickBall();
 }
@@ -297,7 +293,7 @@ function startGame() {
   for (const k of EQ_KEYS) eq[k] = 0;
   paddleA = Math.PI / 2;
   ringsSpawned = 0; ringTimer = ringInterval(); turretTimer = CFG.TURRET_INT;
-  blocks = []; bursts = [];
+  blocks = []; bursts = []; barrier = false;
   for (let s = 0; s < CFG.START_RINGS; s++) blocks.push(...newRing(s, 1));
   show(null);
   readyBall();
@@ -367,7 +363,7 @@ function updateOrbs(dt) {
     const r2 = Math.hypot(o.x, o.y);
     if (r2 >= inner && r2 <= outer) {
       const ph = Math.atan2(o.y, o.x);
-      if (pads.some(p => Math.abs(wrap(ph - p)) <= arc + CFG.ORB_R / CFG.PADDLE_R)) {
+      if (onPaddle(ph, CFG.ORB_R / CFG.PADDLE_R)) {
         orbs.splice(i, 1);
         gainXp();
         if (state !== 'play') return;
@@ -413,7 +409,7 @@ function closestOnBlock(b, x, y) {
   return [Math.cos(aq) * rq, Math.sin(aq) * rq];
 }
 
-function breakBlock(b) {
+function breakBlock(b, fromBurst) {
   const i = blocks.indexOf(b);
   if (i < 0) return;
   blocks.splice(i, 1);
@@ -421,18 +417,65 @@ function breakBlock(b) {
   const [r0, r1] = blockR(b);
   const rm = Math.max((r0 + r1) / 2, 2);
   dropOrb(Math.cos(b.a) * rm, Math.sin(b.a) * rm);
-  if (b.sp) triggerSpecial(b);
+  if (!fromBurst && Math.random() < CFG.CAPSULE_RATE) dropCapsule(Math.cos(b.a) * rm, Math.sin(b.a) * rm);
 }
 
-// ===== 特殊ブロック =====
+// ===== カプセル =====
+const CAPSULES = {
+  outer:   { name: '外周破壊',   color: '#ffd166' },
+  diag:    { name: '対角線破壊', color: '#f72585' },
+  cross:   { name: '十字破壊',   color: '#b388ff' },
+  life:    { name: '残機+1',     color: '#ff7a45' },
+  omni:    { name: '全方位',     color: '#ffffff' },
+  barrier: { name: 'バリア',     color: '#4cc9f0' }
+};
+function dropCapsule(x, y) {
+  const W = CFG.CAPSULE_W, keys = Object.keys(W);
+  let r = Math.random() * keys.reduce((a, k) => a + W[k], 0), type = keys[0];
+  for (const k of keys) { r -= W[k]; if (r < 0) { type = k; break; } }
+  const l = Math.hypot(x, y) || 1;
+  capsules.push({ x, y, vx: x / l * 20, vy: y / l * 20, type });
+}
+function takeCapsule(type, angle) {
+  score += 5;
+  if (type === 'life') lives = Math.min(lives + 1, CFG.MAX_LIVES);
+  else if (type === 'omni') omni = CFG.OMNI_TIME;
+  else if (type === 'barrier') { if (barrier) score += CFG.BARRIER_DUP_SCORE; barrier = true; }
+  else triggerBurst(type, angle);
+}
+// 拾った位置にパドルがあるか(全方位中は必ず拾える)
+function onPaddle(phi, extra) {
+  if (omni > 0) return true;
+  const arc = arcNow();
+  return paddleAngles().some(p => Math.abs(wrap(phi - p)) <= arc + extra);
+}
+function updateCapsules(dt) {
+  const g = CFG.GRAVITY * CFG.ORB_GRAVITY;
+  const inner = CFG.PADDLE_R - CFG.PADDLE_W / 2 - CFG.CAPSULE_R, outer = CFG.PADDLE_R + CFG.PADDLE_W / 2 + CFG.CAPSULE_R;
+  for (let i = capsules.length - 1; i >= 0; i--) {
+    const c = capsules[i];
+    const r = Math.hypot(c.x, c.y) || 0.001;
+    c.vx += g * c.x / r * dt; c.vy += g * c.y / r * dt;
+    c.x += c.vx * dt; c.y += c.vy * dt;
+    const r2 = Math.hypot(c.x, c.y), phi = Math.atan2(c.y, c.x);
+    if (r2 >= inner && r2 <= outer && onPaddle(phi, CFG.CAPSULE_R / CFG.PADDLE_R)) {
+      capsules.splice(i, 1);
+      takeCapsule(c.type, phi);
+      continue;
+    }
+    if (r2 > CFG.R + CFG.CAPSULE_R * 2) capsules.splice(i, 1);
+  }
+}
+
+// ===== 一斉破壊 =====
 let bursts = []; // 時間差で壊すブロック [ブロック, 残り秒]
-function triggerSpecial(src) {
+function triggerBurst(type, angle) {
   const targets = new Map();
-  if (src.sp === 'outer') {
-    // 最外周を、特殊ブロックの位置から左右へ順に
-    for (const b of outerRing()) targets.set(b, Math.abs(wrap(b.a - src.a)) / Math.PI * CFG.BURST_TIME);
+  if (type === 'outer') {
+    // 最外周を、拾った位置から左右へ順に
+    for (const b of outerRing()) targets.set(b, Math.abs(wrap(b.a - angle)) / Math.PI * CFG.BURST_TIME);
   } else {
-    const dirs = src.sp === 'cross' ? [src.a, src.a + Math.PI / 2] : [src.a];
+    const dirs = type === 'cross' ? [angle, angle + Math.PI / 2] : [angle];
     let maxR = 1;
     for (const b of blocks) maxR = Math.max(maxR, blockR(b)[1]);
     for (const b of blocks) {
@@ -443,12 +486,12 @@ function triggerSpecial(src) {
       }
     }
   }
-  for (const [b, t] of targets) { b.flash = t + 0.05; bursts.push([b, t]); }
+  for (const [b, t] of targets) { if (bursts.some(x => x[0] === b)) continue; b.flash = t + 0.05; bursts.push([b, t]); }
 }
 function updateBursts(dt) {
   for (let i = bursts.length - 1; i >= 0; i--) {
     bursts[i][1] -= dt;
-    if (bursts[i][1] <= 0) { const b = bursts[i][0]; bursts.splice(i, 1); breakBlock(b); }
+    if (bursts[i][1] <= 0) { const b = bursts[i][0]; bursts.splice(i, 1); breakBlock(b, true); }
   }
 }
 function damage(b, n) {
@@ -518,7 +561,25 @@ function stepBall(ball, h) {
   const r2 = Math.hypot(ball.x, ball.y);
   const vr = (ball.vx * ball.x + ball.vy * ball.y) / (r2 || 1);
   const inner = CFG.PADDLE_R - CFG.PADDLE_W / 2, outer = CFG.PADDLE_R + CFG.PADDLE_W / 2;
-  if (vr > 0 && r2 + CFG.BALL_R >= inner && r2 - CFG.BALL_R <= outer) {
+  const bounceOut = () => {
+    // 当たった角度で跳ね返す(全方位パドル・バリア)
+    const nx = ball.x / r2, ny = ball.y / r2;
+    const vn = ball.vx * nx + ball.vy * ny;
+    let vx = ball.vx - 2 * vn * nx, vy = ball.vy - 2 * vn * ny;
+    const l = Math.hypot(vx, vy) || 1;
+    ball.vx = vx / l * CFG.SPEED; ball.vy = vy / l * CFG.SPEED;
+    ball.pierce = eq.pierce;
+  };
+  if (omni > 0 && vr > 0 && r2 + CFG.BALL_R >= inner && r2 - CFG.BALL_R <= outer) {
+    bounceOut();
+    const pr = inner - CFG.BALL_R - 0.1;
+    ball.x = ball.x / r2 * pr; ball.y = ball.y / r2 * pr;
+  } else if (barrier && vr > 0 && r2 + CFG.BALL_R >= CFG.BARRIER_R) {
+    bounceOut();
+    barrier = false; barrierFlash = 0.4;
+    const pr = CFG.BARRIER_R - CFG.BALL_R - 0.1;
+    ball.x = ball.x / r2 * pr; ball.y = ball.y / r2 * pr;
+  } else if (vr > 0 && r2 + CFG.BALL_R >= inner && r2 - CFG.BALL_R <= outer) {
     const phi = Math.atan2(ball.y, ball.x), arc = arcNow();
     for (const p of paddleAngles()) {
       const d = wrap(phi - p);
@@ -732,6 +793,23 @@ function drawWheel(a0) {
 }
 
 let outerMost = 0;
+function drawCapsule(c) {
+  const d = CAPSULES[c.type], R = CFG.CAPSULE_R;
+  ctx.fillStyle = d.color;
+  ctx.beginPath(); ctx.arc(c.x, c.y, R, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#0b0c10'; ctx.fillStyle = '#0b0c10';
+  ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.save(); ctx.translate(c.x, c.y);
+  ctx.beginPath();
+  if (c.type === 'outer') { ctx.arc(0, 0, 3.6, 0, TAU); ctx.stroke(); }
+  else if (c.type === 'diag') { ctx.moveTo(-3, 3); ctx.lineTo(3, -3); ctx.stroke(); }
+  else if (c.type === 'cross') { ctx.moveTo(-3.5, 0); ctx.lineTo(3.5, 0); ctx.moveTo(0, -3.5); ctx.lineTo(0, 3.5); ctx.stroke(); }
+  else if (c.type === 'life') { ctx.moveTo(0, 3.5); ctx.bezierCurveTo(-5, 0, -3, -4.5, 0, -1.8); ctx.bezierCurveTo(3, -4.5, 5, 0, 0, 3.5); ctx.fill(); }
+  else if (c.type === 'omni') { ctx.arc(0, 0, 4, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 1.6, 0, TAU); ctx.fill(); }
+  else { ctx.moveTo(0, -4); ctx.lineTo(3.6, -2.6); ctx.lineTo(3, 1.5); ctx.lineTo(0, 4); ctx.lineTo(-3, 1.5); ctx.lineTo(-3.6, -2.6); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+}
+
 function draw(now) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#0b0c10';
@@ -790,26 +868,6 @@ function draw(now) {
     ctx.fillStyle = b.flash > 0 ? '#ffffff' : blockColor(b);
     ctx.fill();
   }
-  // 特殊ブロックの印(光る縁と記号)
-  const glow = 0.55 + 0.45 * Math.sin(now / 160);
-  for (const b of blocks) {
-    if (!b.sp) continue;
-    const [r0, r1] = blockR(b), ha = blockHA(b), rm = (r0 + r1) / 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, r1, b.a - ha, b.a + ha);
-    ctx.arc(0, 0, Math.max(r0, 0.1), b.a + ha, b.a - ha, true);
-    ctx.closePath();
-    ctx.fillStyle = '#0b0c10';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,' + glow + ')';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 10px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(b.sp === 'outer' ? '○' : b.sp === 'diag' ? '/' : '+', Math.cos(b.a) * rm, Math.sin(b.a) * rm + 0.5);
-  }
 
   // 中心の核(次のリングまでの時間を表示)
   ctx.fillStyle = '#2b2f3c';
@@ -824,6 +882,16 @@ function draw(now) {
   ctx.fillStyle = '#7dffb0';
   for (const o of orbs) { ctx.beginPath(); ctx.arc(o.x, o.y, CFG.ORB_R, 0, TAU); ctx.fill(); }
 
+  // カプセル
+  for (const c of capsules) drawCapsule(c);
+
+  // バリア
+  if (barrier || barrierFlash > 0) {
+    ctx.strokeStyle = barrier ? 'rgba(76,201,240,' + (0.55 + 0.25 * Math.sin(now / 200)) + ')' : 'rgba(255,255,255,' + barrierFlash / 0.4 + ')';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, CFG.BARRIER_R, 0, TAU); ctx.stroke();
+  }
+
   // 砲台の弾
   ctx.fillStyle = '#ffd166';
   for (const s of shots) { ctx.beginPath(); ctx.arc(s.x, s.y, 3, 0, TAU); ctx.fill(); }
@@ -833,10 +901,16 @@ function draw(now) {
   ctx.lineWidth = CFG.PADDLE_W;
   ctx.lineCap = 'round';
   const arc = arcNow();
-  for (const p of paddleAngles()) {
-    ctx.beginPath();
-    ctx.arc(0, 0, CFG.PADDLE_R, p - arc, p + arc);
-    ctx.stroke();
+  if (omni > 0) {
+    ctx.globalAlpha = omni < 2 ? 0.5 + 0.5 * Math.abs(Math.sin(now / 80)) : 1; // 残り2秒で点滅
+    ctx.beginPath(); ctx.arc(0, 0, CFG.PADDLE_R, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 1;
+  } else {
+    for (const p of paddleAngles()) {
+      ctx.beginPath();
+      ctx.arc(0, 0, CFG.PADDLE_R, p - arc, p + arc);
+      ctx.stroke();
+    }
   }
 
   // 砲台(リングの縁、リングと一緒に回る)
@@ -895,18 +969,20 @@ function draw(now) {
   ctx.font = '700 12px "Hiragino Sans","Noto Sans JP",sans-serif';
   ctx.textAlign = 'left';
   let x = 16;
-  for (const k of EQ_KEYS) {
-    if (!eq[k]) continue;
-    const label = EQUIP[k].short + ' ' + eq[k];
+  const chips = [];
+  if (omni > 0) chips.push(['全方位 ' + Math.ceil(omni), '#ffffff']);
+  if (barrier) chips.push(['バリア', '#4cc9f0']);
+  for (const k of EQ_KEYS) if (eq[k]) chips.push([EQUIP[k].short + ' ' + eq[k], null]);
+  for (const [label, col] of chips) {
     const w = ctx.measureText(label).width + 16;
     if (x + w > W - 16) break;
     ctx.fillStyle = 'rgba(255,255,255,0.06)';
-    ctx.strokeStyle = '#3a4050';
+    ctx.strokeStyle = col || '#3a4050';
     ctx.lineWidth = 1;
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x, 54, w, 20, 10); else ctx.rect(x, 54, w, 20);
     ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ece8e1';
+    ctx.fillStyle = col || '#ece8e1';
     ctx.fillText(label, x + 8, 64.5);
     x += w + 6;
   }
@@ -942,11 +1018,14 @@ function frame(now) {
     if (state === 'play') updateTurrets(dt);
     if (state === 'play') updateShots(dt);
     if (state === 'play') updateOrbs(dt);
+    if (state === 'play') updateCapsules(dt);
+    if (state === 'play' && omni > 0) omni = Math.max(0, omni - dt);
     for (const b of balls) { b.trail.push([b.x, b.y]); if (b.trail.length > 10) b.trail.shift(); }
   }
   if (state === 'play' || state === 'ready') outerMost = updateRings(dt);
   for (const b of blocks) if (b.flash > 0) b.flash -= dt;
   if (missFlash > 0) missFlash -= dt;
+  if (barrierFlash > 0) barrierFlash -= dt;
 
   draw(now);
   requestAnimationFrame(frame);
