@@ -35,6 +35,33 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <p class="sub">中心から迫るリングを、外へ引っぱられるボールで崩す</p>
   <p class="stat" id="bestTxt"></p>
   <button class="pri" id="btnStart">スタート</button>
+  <p class="sub" id="verTxt"></p>
+</div>
+
+<style>
+#btnSet{position:fixed;top:2px;right:4px;min-width:0;width:44px;height:44px;min-height:0;padding:0;border:0;background:transparent;display:none;align-items:center;justify-content:center;z-index:5}
+#btnSet.on{display:flex}
+#btnSet svg{width:24px;height:24px}
+.setList{width:100%;max-width:340px;display:grid;gap:12px;text-align:left}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:14px;background:#151820;border:1px solid #2a2f3c}
+.row span{font-size:15px}
+.seg{display:flex;border:1.5px solid #3a4050;border-radius:999px;overflow:hidden}
+.seg button,.tog{min-width:0;min-height:40px;font-size:14px;padding:6px 12px;border:0;border-radius:0}
+.seg button.sel{background:var(--acc);color:#1a0d06}
+.tog{border-radius:999px;border:1.5px solid #3a4050;min-width:72px}
+.tog.sel{background:var(--acc);border-color:var(--acc);color:#1a0d06}
+</style>
+<button id="btnSet" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="#ece8e1"><circle cx="12" cy="12" r="8.5" stroke-width="3.6" stroke-dasharray="3.3 3.38"/><circle cx="12" cy="12" r="6" stroke-width="2.2"/><circle cx="12" cy="12" r="2.2" stroke-width="1.8"/></svg></button>
+
+<div id="set" class="screen">
+  <p class="big">設定</p>
+  <div class="setList">
+    <div class="row"><span>ギアの組み方</span><div class="seg"><button data-gear="std">標準</button><button data-gear="big">大きい舵輪</button></div></div>
+    <div class="row"><span>効果音</span><button class="tog" id="tgSe"></button></div>
+    <div class="row"><span>ギアの音</span><button class="tog" id="tgTick"></button></div>
+  </div>
+  <button class="pri" id="btnResume">再開</button>
+  <button id="btnQuit">タイトルに戻る</button>
 </div>
 
 <style>
@@ -51,13 +78,40 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <div id="cards"></div>
 </div>
 
+<style>
+#over{gap:14px;background:rgba(8,9,12,.92)}
+.rec{width:100%;max-width:340px;border-radius:20px;background:#12141b;border:1.5px solid #2a2f3c;padding:16px 18px;text-align:left;display:grid;gap:10px}
+.recHead{display:flex;align-items:center;gap:10px}
+.recHead svg{width:40px;height:40px;flex:none}
+.recHead b{display:block;font-size:20px;line-height:1.1;letter-spacing:.04em}
+.recHead small{display:block;font-size:12px;opacity:.6}
+.recWhy{margin:0;font-size:13px;opacity:.75}
+.recMain{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.recMain div,.recScore{background:#181b24;border-radius:12px;padding:8px 12px}
+.recMain span,.recScore span{display:block;font-size:11px;opacity:.6;letter-spacing:.08em}
+.recMain b{font-size:28px;line-height:1.15}
+.recScore{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.recScore b{font-size:30px;line-height:1.1;color:var(--acc)}
+.recScore em{font-style:normal;font-size:12px;font-weight:700;color:#1a0d06;background:#ffd166;border-radius:999px;padding:1px 8px}
+.recSub{font-size:13px;opacity:.85}
+.recEq{display:flex;flex-wrap:wrap;gap:6px}
+.recEq span{font-size:12px;border:1px solid #3a4050;border-radius:999px;padding:1px 8px}
+.btns{display:flex;gap:10px;width:100%;max-width:340px}
+.btns button{min-width:0;flex:1;padding:10px 12px;font-size:16px}
+</style>
 <div id="over" class="screen">
-  <p class="big">GAME OVER</p>
-  <p class="stat" id="overWhy"></p>
-  <p class="stat" id="overTime"></p>
-  <p class="stat" id="overScore"></p>
-  <button class="pri" id="btnRetry">もう一度</button>
-  <button id="btnHome">タイトルへ</button>
+  <div class="rec" id="rec">
+    <div class="recHead">
+      <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="none" stroke="#3a4050" stroke-width="3" stroke-dasharray="3 2"/><circle cx="20" cy="20" r="10" fill="none" stroke="#4cc9f0" stroke-width="5" stroke-dasharray="7 1.5"/><circle cx="20" cy="20" r="4" fill="#2b2f3c"/><path d="M8 30a16 16 0 0 0 24 0" fill="none" stroke="#ff7a45" stroke-width="3" stroke-linecap="round"/></svg>
+      <div><b>RING BREAK</b><small id="recVer"></small></div>
+    </div>
+    <p class="recWhy" id="overWhy"></p>
+    <div class="recMain"><div><span>TIME</span><b id="rTime"></b></div><div><span>LEVEL</span><b id="rLv"></b></div></div>
+    <div class="recScore"><span>SCORE</span><b id="rScore"></b><em id="rBest" hidden>BEST更新</em></div>
+    <div class="recSub" id="rSub"></div>
+    <div class="recEq" id="rEq"></div>
+  </div>
+  <div class="btns"><button class="pri" id="btnRetry">もう一度</button><button id="btnHome">タイトルへ</button></div>
 </div>
 
 <script>
@@ -154,7 +208,13 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
+const VERSION = 'v0.5.0';
 const BEST_KEY = 'caprame-ringbreak-best';
+const SET_KEY = 'caprame-ringbreak-settings';
+const settings = { gear: 'std', se: true, tick: true };
+try { Object.assign(settings, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); } catch (e) {}
+const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) {} };
+let blocksBroken = 0, capsTaken = 0, prevState = 'play';
 try { best = +(localStorage.getItem(BEST_KEY) || localStorage.getItem('ringbreak_best')) || 0; } catch (e) {}
 
 function layout() {
@@ -173,6 +233,15 @@ function layout() {
   th = pitch * 0.62;
   cx = W / 2;
   cy = hudH + th + 6 + Rg;
+  if (settings.gear === 'big') {
+    // 大きい舵輪: 中心を画面の下端あたりに置き、後ろのギアをリングと直接かみ合わせる(逆向きに回る)
+    Nd = Math.max(12, Math.round(TAU * (H - 12 - cy - Rg) / pitch));
+    rd = Nd * pitch / TAU;
+    hx = cx; hy = cy + Rg + rd;
+    rh = Math.min(W * 0.45, rd * 0.92);
+    gearRatio = -Nd / Nr;
+    return;
+  }
   // 舵輪と大ギア・中継ギア(縦一列に並べる)
   const space = H - bottom - (cy + Rg);
   rh = clamp(Math.min(W * 0.3, space * 0.42), 56, 120);
@@ -192,6 +261,68 @@ function layout() {
 }
 window.addEventListener('resize', layout);
 layout();
+
+// ===== 効果音(ブラウザの中で音を作る) =====
+let actx = null, master = null, noiseBuf = null, voices = 0;
+const lastPlay = {};
+function audioInit() {
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    actx = new AC();
+    master = actx.createGain(); master.gain.value = 0.35; master.connect(actx.destination);
+  } catch (e) { actx = null; }
+}
+function tone(freq, dur, type, vol, f2, delay) {
+  const t = actx.currentTime + (delay || 0);
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master);
+  o.start(t); o.stop(t + dur + 0.02);
+  voices++; o.onended = () => voices--;
+}
+function noise(dur, freq, vol, q, type, delay) {
+  if (!noiseBuf) {
+    noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.5, actx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t = actx.currentTime + (delay || 0);
+  const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+  s.buffer = noiseBuf; f.type = type; f.frequency.value = freq; f.Q.value = q;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master);
+  s.start(t); s.stop(t + dur + 0.02);
+  voices++; s.onended = () => voices--;
+}
+const SFX = {
+  paddle:  () => tone(392, 0.07, 'square', 0.22, 523),
+  hit:     () => tone(660, 0.04, 'triangle', 0.25),
+  brk:     () => { noise(0.09, 1800, 0.35, 1.2, 'bandpass'); tone(980, 0.05, 'triangle', 0.15); },
+  orb:     () => tone(1320, 0.06, 'sine', 0.16, 1760),
+  cap:     () => [784, 1046, 1318].forEach((f, i) => tone(f, 0.08, 'square', 0.16, null, i * 0.06)),
+  burst:   () => { noise(0.5, 600, 0.45, 0.7, 'lowpass'); tone(220, 0.45, 'sawtooth', 0.16, 55); },
+  lvup:    () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.12, 'triangle', 0.25, null, i * 0.07)),
+  ring:    () => tone(110, 0.35, 'sine', 0.35, 70),
+  miss:    () => tone(330, 0.4, 'sawtooth', 0.18, 70),
+  barrier: () => tone(1500, 0.18, 'sine', 0.25, 900),
+  over:    () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.22, 'triangle', 0.25, null, i * 0.16)),
+  tick:    () => noise(0.012, 4000, 0.12, 2, 'highpass')
+};
+const SFX_GAP = { hit: 0.03, brk: 0.04, orb: 0.04, tick: 0.03 }; // 同じ音を続けて鳴らす最短の間隔(秒)
+function sfx(n) {
+  if (!settings.se || !actx || actx.state !== 'running') return;
+  if (n === 'tick' && !settings.tick) return;
+  if (voices > 16) return;
+  const now = actx.currentTime;
+  if (now - (lastPlay[n] ?? -1) < (SFX_GAP[n] || 0.02)) return;
+  lastPlay[n] = now;
+  try { SFX[n](); } catch (e) {}
+}
 
 // 上のギア(下側で接する)の角度から、下のギア(上側で接する)の角度を出す
 function meshAngle(thA, Na, Nb) {
@@ -240,6 +371,7 @@ function newRing(slot, hp) {
 }
 function spawnRing() {
   ringsSpawned++;
+  sfx('ring');
   // 今あるリングを1本外へ。押し出し先で長すぎるブロックは分ける
   const moved = [];
   for (const b of blocks) { b.ts += 1; moved.push(b); }
@@ -288,7 +420,7 @@ function launch() {
 }
 
 function startGame() {
-  score = 0; lives = CFG.LIVES; elapsed = 0;
+  score = 0; lives = CFG.LIVES; elapsed = 0; blocksBroken = 0; capsTaken = 0;
   level = 1; xp = 0; xpNext = CFG.XP_FIRST;
   for (const k of EQ_KEYS) eq[k] = 0;
   paddleA = Math.PI / 2;
@@ -306,6 +438,7 @@ function dropOrb(x, y) {
 }
 function gainXp() {
   xp++;
+  sfx('orb');
   score += 2;
   if (xp >= xpNext && state === 'play') levelUp();
 }
@@ -314,6 +447,7 @@ function levelUp() {
   level++;
   xpNext += CFG.XP_STEP;
   state = 'levelup';
+  sfx('lvup');
   // 最大でない装備から3つ。足りなければ残機+1を混ぜる
   const pool = EQ_KEYS.filter(k => eq[k] < EQUIP[k].max).sort(() => Math.random() - 0.5);
   const picks = pool.slice(0, 3);
@@ -330,8 +464,11 @@ function pickEquip(k) {
   if (k === 'life') lives = Math.min(lives + 1, CFG.MAX_LIVES);
   else eq[k] = Math.min(eq[k] + 1, EQUIP[k].max);
   show(null);
-  state = 'play';
-  if (xp >= xpNext) levelUp();
+  if (xp >= xpNext) { state = 'play'; levelUp(); return; }
+  // ボールをすべてパドルの上に戻して止めた状態から再開(粒とカプセルは残す)
+  state = 'ready';
+  balls = [{ x: 0, y: 0, vx: 0, vy: 0, trail: [], pierce: 0 }];
+  stickBall();
 }
 $('cards').addEventListener('click', e => {
   const b = e.target.closest('.card');
@@ -414,6 +551,8 @@ function breakBlock(b, fromBurst) {
   if (i < 0) return;
   blocks.splice(i, 1);
   score += 10;
+  blocksBroken++;
+  sfx('brk');
   const [r0, r1] = blockR(b);
   const rm = Math.max((r0 + r1) / 2, 2);
   dropOrb(Math.cos(b.a) * rm, Math.sin(b.a) * rm);
@@ -438,6 +577,8 @@ function dropCapsule(x, y) {
 }
 function takeCapsule(type, angle) {
   score += 5;
+  capsTaken++;
+  sfx('cap');
   if (type === 'life') lives = Math.min(lives + 1, CFG.MAX_LIVES);
   else if (type === 'omni') omni = CFG.OMNI_TIME;
   else if (type === 'barrier') { if (barrier) score += CFG.BARRIER_DUP_SCORE; barrier = true; }
@@ -470,6 +611,7 @@ function updateCapsules(dt) {
 // ===== 一斉破壊 =====
 let bursts = []; // 時間差で壊すブロック [ブロック, 残り秒]
 function triggerBurst(type, angle) {
+  sfx('burst');
   const targets = new Map();
   if (type === 'outer') {
     // 最外周を、拾った位置から左右へ順に
@@ -497,6 +639,7 @@ function updateBursts(dt) {
 function damage(b, n) {
   b.hp -= n; b.flash = 0.12;
   score += 1;
+  if (b.hp > 0) sfx('hit');
   if (b.hp <= 0) breakBlock(b);
 }
 function blast(x, y, except) {
@@ -572,11 +715,13 @@ function stepBall(ball, h) {
   };
   if (omni > 0 && vr > 0 && r2 + CFG.BALL_R >= inner && r2 - CFG.BALL_R <= outer) {
     bounceOut();
+    sfx('paddle');
     const pr = inner - CFG.BALL_R - 0.1;
     ball.x = ball.x / r2 * pr; ball.y = ball.y / r2 * pr;
   } else if (barrier && vr > 0 && r2 + CFG.BALL_R >= CFG.BARRIER_R) {
     bounceOut();
     barrier = false; barrierFlash = 0.4;
+    sfx('barrier');
     const pr = CFG.BARRIER_R - CFG.BALL_R - 0.1;
     ball.x = ball.x / r2 * pr; ball.y = ball.y / r2 * pr;
   } else if (vr > 0 && r2 + CFG.BALL_R >= inner && r2 - CFG.BALL_R <= outer) {
@@ -591,6 +736,7 @@ function stepBall(ball, h) {
       ball.pierce = eq.pierce;
       const pr = inner - CFG.BALL_R - 0.1;
       ball.x = ball.x / r2 * pr; ball.y = ball.y / r2 * pr;
+      sfx('paddle');
       break;
     }
   }
@@ -619,6 +765,7 @@ function updateRings(dt) {
     // 残機を1つ使って最外周を壊す(経験値・スコアは出ない)
     lives--;
     missFlash = 0.35;
+    sfx('miss');
     if (lives <= 0) { gameOver('リングが外周まで届きました'); return outerMost; }
     const outer = new Set(outerRing());
     blocks = blocks.filter(b => !outer.has(b));
@@ -631,6 +778,7 @@ function updateRings(dt) {
 
 function miss() {
   lives--;
+  sfx('miss');
   missFlash = 0.35;
   if (lives <= 0) gameOver('残機がなくなりました');
   else readyBall();
@@ -638,17 +786,56 @@ function miss() {
 
 function gameOver(why) {
   state = 'over';
-  if (score > best) { best = score; try { localStorage.setItem(BEST_KEY, best); } catch (e) {} }
+  sfx('over');
+  const isBest = score > best;
+  if (isBest) { best = score; try { localStorage.setItem(BEST_KEY, best); } catch (e) {} }
+  const d = new Date(), p2 = n => String(n).padStart(2, '0');
+  $('recVer').textContent = VERSION + ' ・ ' + d.getFullYear() + '/' + p2(d.getMonth() + 1) + '/' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
   $('overWhy').textContent = why;
-  $('overTime').textContent = '耐えた時間 ' + fmtTime(elapsed) + ' / LEVEL ' + level;
-  $('overScore').textContent = 'SCORE ' + score + ' / BEST ' + best;
+  $('rTime').textContent = fmtTime(elapsed);
+  $('rLv').textContent = level;
+  $('rScore').textContent = score;
+  $('rBest').hidden = !isBest;
+  $('rSub').textContent = '壊したブロック ' + blocksBroken + ' ・ 拾ったカプセル ' + capsTaken + ' ・ BEST ' + best;
+  const eqs = EQ_KEYS.filter(k => eq[k]).map(k => EQUIP[k].short + ' ' + eq[k]);
+  $('rEq').innerHTML = (eqs.length ? eqs : ['装備なし']).map(t => '<span>' + t + '</span>').join('');
   show('over');
 }
 
 function show(id) {
-  for (const s of ['home', 'lvup', 'over']) $(s).classList.toggle('on', s === id);
+  for (const s of ['home', 'lvup', 'over', 'set']) $(s).classList.toggle('on', s === id);
   if (id === 'home') $('bestTxt').textContent = best ? 'BEST ' + best : '';
+  $('btnSet').classList.toggle('on', id === null || id === 'home');
 }
+
+// ===== 設定と一時停止 =====
+function refreshSettings() {
+  for (const b of document.querySelectorAll('[data-gear]')) b.classList.toggle('sel', b.dataset.gear === settings.gear);
+  for (const [id, k] of [['tgSe', 'se'], ['tgTick', 'tick']]) { $(id).textContent = settings[k] ? 'オン' : 'オフ'; $(id).classList.toggle('sel', settings[k]); }
+  $('btnQuit').hidden = prevState === 'home';
+}
+function openSettings() {
+  prevState = state;
+  if (state === 'play' || state === 'ready') state = 'paused';
+  refreshSettings();
+  show('set');
+}
+function closeSettings() {
+  if (prevState === 'home') { state = 'home'; show('home'); return; }
+  state = prevState;
+  show(null);
+}
+$('btnSet').onclick = openSettings;
+$('btnResume').onclick = closeSettings;
+$('btnQuit').onclick = () => { state = 'home'; prevState = 'home'; show('home'); };
+for (const b of document.querySelectorAll('[data-gear]')) b.onclick = () => { settings.gear = b.dataset.gear; saveSettings(); layout(); refreshSettings(); };
+$('tgSe').onclick = () => { settings.se = !settings.se; saveSettings(); refreshSettings(); audioInit(); };
+$('tgTick').onclick = () => { settings.tick = !settings.tick; saveSettings(); refreshSettings(); };
+$('verTxt').textContent = VERSION;
+window.addEventListener('pointerdown', audioInit, true);
+window.addEventListener('keydown', audioInit, true);
+window.addEventListener('touchend', audioInit, true);
+window.addEventListener('click', audioInit, true);
 
 // ===== 入力(舵輪) =====
 const pointers = new Map();
@@ -665,7 +852,7 @@ function onRingBand(x, y) {
 const ringAngle = (x, y) => Math.atan2(y - cy, x - cx);
 cv.addEventListener('pointerdown', e => {
   const ring = onRingBand(e.clientX, e.clientY);
-  const wheel = ring || e.clientY > cy + Rg;
+  const wheel = ring || (e.clientY > cy + Rg && !(settings.gear === 'big' && e.clientY > H - 20));
   if (wheel) wheelVel = 0; // 触れたらその場で止まる
   const psi = ring ? ringAngle(e.clientX, e.clientY) : wheel ? wheelAngle(e.clientX, e.clientY) : null;
   pointers.set(e.pointerId, { psi, wheel, ring, moved: 0, lx: e.clientX, ly: e.clientY, t: performance.now(), samples: [] });
@@ -712,6 +899,7 @@ const keys = {};
 window.addEventListener('keydown', e => {
   keys[e.key] = true;
   if (e.key === ' ') { e.preventDefault(); launch(); }
+  if (e.key === 'Escape') { if (state === 'paused') closeSettings(); else if (state === 'play' || state === 'ready') openSettings(); }
   if (state === 'levelup' && /^[123]$/.test(e.key)) {
     const c = document.querySelectorAll('.card')[+e.key - 1];
     if (c) pickEquip(c.dataset.k);
@@ -791,7 +979,11 @@ function drawWheel(a0) {
   // パドルの位置を示す印
   const pr = rh + 4;
   ctx.fillStyle = '#ff7a45';
-  for (const pa of paddleAngles()) {
+  for (let pa of paddleAngles()) {
+    // 大きい舵輪では下半分が画面の外なので、下向きの印は左右の端に寄せて薄く出す
+    let alpha = 1;
+    if (settings.gear === 'big' && Math.sin(pa) > -0.08) { pa = Math.cos(pa) >= 0 ? -0.08 : Math.PI + 0.08; alpha = 0.45; }
+    ctx.globalAlpha = alpha;
     ctx.beginPath();
     ctx.moveTo(hx + Math.cos(pa) * (pr - 8), hy + Math.sin(pa) * (pr - 8));
     ctx.lineTo(hx + Math.cos(pa + 0.09) * (pr + 6), hy + Math.sin(pa + 0.09) * (pr + 6));
@@ -799,6 +991,7 @@ function drawWheel(a0) {
     ctx.closePath();
     ctx.fill();
   }
+  ctx.globalAlpha = 1;
 }
 
 let outerMost = 0;
@@ -826,13 +1019,16 @@ function draw(now) {
 
   // ギア列(リング → 中継 → 舵輪の大ギア)
   const thR = paddleA;
+  const big = settings.gear === 'big';
   const thB = meshAngle(thR, Nr, Nb);   // 中継の大きい方
-  const thD = meshAngle(thB, Ns, Nd);   // 同じ軸の小さい方 → 舵輪の大ギア
+  const thD = big ? meshAngle(thR, Nr, Nd) : meshAngle(thB, Ns, Nd);   // 大きい舵輪はリングと直結
   drawGear(hx, hy, Nd, rd, thD, '#1c202a', 6);
-  drawGear(ix, iy, Ns, rs, thB, '#1f232e', 0);
-  drawGear(ix, iy, Nb, rb, thB, '#2a2f3c', Nb >= 20 ? 5 : 0);
-  ctx.fillStyle = '#4a5162';
-  ctx.beginPath(); ctx.arc(ix, iy, Math.max(5, rs * 0.35), 0, TAU); ctx.fill();
+  if (!big) {
+    drawGear(ix, iy, Ns, rs, thB, '#1f232e', 0);
+    drawGear(ix, iy, Nb, rb, thB, '#2a2f3c', Nb >= 20 ? 5 : 0);
+    ctx.fillStyle = '#4a5162';
+    ctx.beginPath(); ctx.arc(ix, iy, Math.max(5, rs * 0.35), 0, TAU); ctx.fill();
+  }
   drawGear(cx, cy, Nr, Rg, thR, missFlash > 0 ? '#5a2a2a' : '#262b37', 0);
 
   // フィールド
@@ -962,12 +1158,10 @@ function draw(now) {
   ctx.font = '700 16px "Chakra Petch", system-ui, sans-serif';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.fillText(fmtTime(elapsed), 16, 22);
-  ctx.textAlign = 'center';
-  ctx.fillText('LV ' + level + '   ' + score, W / 2, 22);
+  ctx.fillText(fmtTime(elapsed) + '   LV ' + level + '   ' + score, 16, 22);
   for (let i = 0; i < lives; i++) {
     ctx.fillStyle = '#ff7a45';
-    ctx.beginPath(); ctx.arc(W - 20 - i * 16, 22, 5, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(W - 60 - i * 14, 22, 5, 0, TAU); ctx.fill();
   }
   // 2行目: 経験値バー
   ctx.fillStyle = 'rgba(255,255,255,0.08)';
@@ -999,6 +1193,7 @@ function draw(now) {
 
 // ===== ループ =====
 let lastT = performance.now();
+let tickAcc = 0, tickLast = 0;
 function frame(now) {
   const dt = Math.min((now - lastT) / 1000, 1 / 30);
   lastT = now;
@@ -1018,6 +1213,12 @@ function frame(now) {
     }
   }
   if (state !== 'play' && state !== 'ready') wheelVel = 0;
+  // ギアの歯が1枚進むごとにカチッと鳴らす
+  if (state === 'play' || state === 'ready') {
+    tickAcc += Math.abs(wrap(paddleA - tickLast));
+    if (tickAcc >= TAU / Nr) { tickAcc %= TAU / Nr; sfx('tick'); }
+  }
+  tickLast = paddleA;
   if (state === 'ready') stickBall();
   if (state === 'play') {
     elapsed += dt;
