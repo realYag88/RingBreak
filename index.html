@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>RING BREAK</title>
+<meta name="claude:search" content="円形のフィールドで遊ぶ、ローグライク要素のあるブロック崩しの試作ゲーム。中心から次々に生まれて外へ迫るリング状のブロックを、円周を回るパドルでボールを打ち返して壊し、落ちてくる経験値でレベルを上げて装備を選ぶ。ボールには外向きの重力がかかり、画面下の舵輪を回すとギアでつながった外周のリングとパドルが回る。暗い画面に色分けされたブロックと金属のギアが並ぶ、スマホ縦画面向けのアーケード風ゲーム。">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0c10;--ink:#ece8e1;--acc:#ff7a45}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.6 "Chakra Petch",system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(8,9,12,.82);text-align:center;padding:24px}
+.screen.on{display:flex}
+h1{font-size:48px;line-height:1.05;letter-spacing:.06em;margin:0;font-weight:700}
+h1 b{color:var(--acc)}
+.sub{opacity:.7;font-size:14px;margin:0}
+button{font:inherit;font-size:18px;font-weight:700;min-height:48px;padding:10px 32px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);min-width:220px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1a0d06}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.big{font-size:34px;font-weight:700;margin:0;line-height:1.1}
+.stat{font-size:16px;margin:0;opacity:.85}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="home" class="screen on">
+  <h1>RING<br><b>BREAK</b></h1>
+  <p class="sub">中心から迫るリングを、外へ引っぱられるボールで崩す</p>
+  <p class="stat" id="bestTxt"></p>
+  <button class="pri" id="btnStart">スタート</button>
+</div>
+
+<style>
+#lvup{gap:12px}
+#cards{display:flex;flex-direction:column;gap:10px;width:100%;max-width:360px}
+.card{border-radius:16px;text-align:left;padding:12px 16px;min-width:0;width:100%;display:grid;gap:2px;font-size:15px;font-weight:500;border:1.5px solid #3a4050;background:#151820}
+.card b{font-size:18px;color:var(--acc)}
+.card span{opacity:.75;font-size:14px}
+.card:hover,.card:focus-visible{border-color:var(--acc)}
+</style>
+<div id="lvup" class="screen">
+  <p class="big" id="lvTitle">LEVEL UP</p>
+  <p class="sub">装備を1つ選んでください</p>
+  <div id="cards"></div>
+</div>
+
+<div id="over" class="screen">
+  <p class="big">GAME OVER</p>
+  <p class="stat" id="overWhy"></p>
+  <p class="stat" id="overTime"></p>
+  <p class="stat" id="overScore"></p>
+  <button class="pri" id="btnRetry">もう一度</button>
+  <button id="btnHome">タイトルへ</button>
+</div>
+
+<script>
+{
+// ===== 調整用の数値 =====
+const CFG = {
+  R: 180,              // フィールドの半径(ゲーム内の単位)
+  PADDLE_R: 166,       // パドルが回る円の半径
+  PADDLE_ARC: 0.38,    // パドルの長さ(中心からの片側角度, rad)
+  PADDLE_W: 8,         // パドルの太さ
+  BALL_R: 5,           // ボールの半径
+  GRAVITY: 110,        // 外向きの重力
+  SPEED: 230,          // パドルで打ち返した直後の速さ
+  MAX_BOUNCE: 1.0,     // パドルの端で打った時の最大の傾き(rad)
+  KEY_SPEED: 3.2,      // キーボード操作の回転速度(rad/秒)
+  LIVES: 5,
+  MAX_LIVES: 7,
+  CORE_R: 12,          // 中心の核の半径
+  RING_W: 12,          // リングの幅
+  RING_GAP: 2,         // リング同士の隙間
+  SEG_LEN: 30,         // ブロック1つの長さがこれを超えたら2つに分ける
+  START_RINGS: 3,      // 最初のリングの本数
+  RING_INTERVAL: 10,   // 新しいリングが生まれる間隔(秒)
+  INTERVAL_DEC: 0.3,   // 1本生まれるごとに縮む秒数
+  INTERVAL_MIN: 4,     // 間隔の最短
+  PUSH_SPEED: 2,       // リングが押し出される速さ(本/秒)
+  HP_PER_MIN: 1,       // 1分ごとに新しいリングの硬さが上がる量
+  DANGER_R: 142,       // ブロックがここに届いたらゲームオーバー
+  SUBSTEPS: 6,         // 1フレームの物理計算の分割数
+  TOOTH_PITCH: 11,     // ギアの歯の間隔(px)。全ギア共通
+  GEAR_RATIO: 0.8,     // 舵輪を回した量に対してパドルが回る量(歯数で合わせるので多少ずれる)
+  WHEEL_DEAD: 18,      // 舵輪の中心から操作を受け付けない距離(px)
+  // 舵輪の慣性
+  WHEEL_SAMPLE: 0.08,  // 離した時の速さを計算する直近の秒数
+  WHEEL_FLICK: 3,      // これより遅く(rad/秒)離したら慣性を付けない
+  WHEEL_MAX: 4 * Math.PI, // 慣性で回る速さの上限(rad/秒、1秒に2周)
+  WHEEL_TAU: 0.2,      // 指数的な減速の時定数(秒)。小さいほど早く止まる
+  WHEEL_SLOW: 1.5,     // これより遅くなったら一定の減速に切り替える(rad/秒)
+  WHEEL_BRAKE: 8,      // 一定の減速の強さ(rad/秒²)
+  // 経験値
+  ORB_R: 6,            // 経験値の粒の半径
+  ORB_GRAVITY: 0.35,   // 粒にかかる重力(ボールの重力に対する倍率)
+  XP_FIRST: 3,         // 最初のレベルアップに必要な経験値
+  XP_STEP: 2,          // 必要経験値の増え方
+  // 装備
+  EXT_PER_LV: 0.12,    // パドル延長 1レベルあたり
+  BLAST_PER_LV: 10,    // 爆発の範囲 1レベルあたり
+  TURRET_INT: 3,       // 砲台が撃つ間隔(秒)
+  SHOT_SPEED: 260,     // 砲台の弾の速さ
+  MAG_PER_LV: 0.35,    // 磁力が届く角度 1レベルあたり(rad)
+  MAG_SPEED: 2.2       // 磁力で粒が寄る速さ(rad/秒)
+};
+// 装備: 名前, 短い名前, 最大レベル, 説明
+const EQUIP = {
+  ext:    { name: 'パドル延長', short: '延長', max: 5, desc: lv => 'パドルの長さ +' + Math.round(CFG.EXT_PER_LV * 100 * lv) + '%' },
+  twin:   { name: '対のパドル', short: '対',   max: 2, desc: lv => lv === 1 ? '反対側に2枚目のパドル' : 'パドル3枚を均等に配置' },
+  ball:   { name: '球+1',       short: '球',   max: 3, desc: lv => '発射する球が ' + (1 + lv) + ' 個' },
+  pierce: { name: '貫通',       short: '貫通', max: 3, desc: lv => '打ち返してから ' + lv + ' 個まで、跳ね返らずに壊して進む' },
+  blast:  { name: '爆発',       short: '爆発', max: 3, desc: lv => '当たった周り(半径' + CFG.BLAST_PER_LV * lv + ')にも1ダメージ' },
+  turret: { name: '砲台',       short: '砲台', max: 3, desc: lv => 'リングに砲台 ' + lv + ' 基。' + CFG.TURRET_INT + '秒ごとに中心へ撃つ' },
+  magnet: { name: '磁力',       short: '磁力', max: 3, desc: lv => '経験値の粒をパドルへ引き寄せる(範囲 Lv' + lv + ')' }
+};
+const EQ_KEYS = Object.keys(EQUIP);
+const COLORS = ['#4cc9f0', '#8a7dff', '#f72585', '#ffd166', '#ff7a45', '#ffffff'];
+
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const TAU = Math.PI * 2;
+const wrap = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const fmtTime = t => { t = Math.floor(t); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+
+let W = 0, H = 0, dpr = 1, scale = 1, cx = 0, cy = 0, hudH = 92;
+// ギア: リング(Nr, Rg)、2段の中継(Nb, rb / Ns, rs, ix, iy)、舵輪の後ろの大ギア(Nd, rd, hx, hy)、舵輪(rh)
+let gearRatio = 1, Nb = 20, rb = 30, Ns = 10, rs = 15;
+let pitch = 11, th = 7, Rf = 0, Rg = 0, Nr = 96, Nd = 40, rd = 80, ix = 0, iy = 0, hx = 0, hy = 0, rh = 80;
+let state = 'home';
+let score = 0, lives = CFG.LIVES, best = 0, elapsed = 0;
+let level = 1, xp = 0, xpNext = CFG.XP_FIRST;
+let paddleA = Math.PI / 2;
+let balls = [], orbs = [], shots = [], blocks = [];
+let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
+let missFlash = 0, overWhy = '';
+const eq = {};
+
+const BEST_KEY = 'caprame-ringbreak-best';
+try { best = +(localStorage.getItem(BEST_KEY) || localStorage.getItem('ringbreak_best')) || 0; } catch (e) {}
+
+function layout() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const th0 = 8, bottom = 12;
+  const sW = (W - 16 - th0 * 2) / (CFG.R * 2);
+  const sH = (H - hudH - 240) / (CFG.R * 2);
+  scale = Math.max(0.4, Math.min(sW, sH));
+  Rf = CFG.R * scale;
+  // リングのギア: 歯数を決めてから半径を合わせる
+  Nr = Math.round(TAU * (Rf + th0 / 2 + 1) / CFG.TOOTH_PITCH);
+  pitch = TAU * (Rf + th0 / 2 + 1) / Nr;
+  Rg = Nr * pitch / TAU;
+  th = pitch * 0.62;
+  cx = W / 2;
+  cy = hudH + th + 6 + Rg;
+  // 舵輪と大ギア・中継ギア(縦一列に並べる)
+  const space = H - bottom - (cy + Rg);
+  rh = clamp(Math.min(W * 0.3, space * 0.42), 56, 120);
+  const want = H - bottom - rh - 8;
+  const rest = want - cy - Rg;
+  // 2段の中継ギア: 大きい方(Nb)がリングと、小さい方(Ns)が舵輪の大ギア(Nd)とかみ合う
+  // パドルの回る量 = 舵輪の回した量 × (Nb × Nd) / (Nr × Ns)
+  const S = Math.max(30, Math.round(TAU * rest / pitch));   // 3枚の歯数の合計(縦の長さに収まる量)
+  Nd = clamp(Math.round(TAU * rh * 1.15 / pitch), 12, S - 20);
+  const q = CFG.GEAR_RATIO * Nr / Nd;                      // Nb / Ns
+  Ns = Math.max(8, Math.round((S - Nd) / (1 + q)));
+  Nb = Math.max(8, Math.round(q * Ns));
+  rb = Nb * pitch / TAU; rs = Ns * pitch / TAU; rd = Nd * pitch / TAU;
+  gearRatio = (Nb * Nd) / (Nr * Ns);
+  ix = cx; iy = cy + Rg + rb;
+  hx = cx; hy = iy + rs + rd;
+}
+window.addEventListener('resize', layout);
+layout();
+
+// 上のギア(下側で接する)の角度から、下のギア(上側で接する)の角度を出す
+function meshAngle(thA, Na, Nb) {
+  const fa = (Math.PI / 2 - thA) * Na / TAU;
+  return -Math.PI / 2 - TAU * (0.5 - fa) / Nb;
+}
+
+// ===== 装備の効果 =====
+const arcNow = () => CFG.PADDLE_ARC * (1 + CFG.EXT_PER_LV * eq.ext);
+function paddleAngles() {
+  if (eq.twin >= 2) return [paddleA, paddleA + TAU / 3, paddleA - TAU / 3];
+  if (eq.twin === 1) return [paddleA, paddleA + Math.PI];
+  return [paddleA];
+}
+function turretAngles() {
+  const n = eq.turret, out = [];
+  for (let k = 0; k < n; k++) out.push(paddleA + Math.PI / 2 + TAU * k / n);
+  return out;
+}
+
+// ===== リングとブロック =====
+const slotR0 = s => CFG.CORE_R + CFG.RING_GAP + s * (CFG.RING_W + CFG.RING_GAP);
+function blockR(b) { const r0 = slotR0(b.slot); return [r0, r0 + CFG.RING_W]; }
+function blockHA(b) {
+  const r0 = slotR0(Math.max(b.slot, 0));
+  return Math.max(0.01, b.step / 2 - CFG.RING_GAP / (2 * (r0 + CFG.RING_W / 2)));
+}
+// 外へ押し出されてブロックが長くなったら2つに分ける
+function splitIfLong(s, list) {
+  const rm = slotR0(s) + CFG.RING_W / 2;
+  const out = [];
+  for (const b of list) {
+    if (b.step * rm > CFG.SEG_LEN) {
+      const h = b.step / 2;
+      out.push({ ...b, a: b.a - h / 2, step: h }, { ...b, a: b.a + h / 2, step: h });
+    } else out.push(b);
+  }
+  return out;
+}
+function newRing(slot, hp) {
+  const n = 8, step = TAU / n, off = Math.random() * step;
+  let list = [];
+  for (let k = 0; k < n; k++) list.push({ slot, ts: Math.max(slot, 0), a: off + k * step, step, hp, flash: 0 });
+  for (let s = 1; s <= Math.max(slot, 0); s++) list = splitIfLong(s, list);
+  return list;
+}
+function spawnRing() {
+  ringsSpawned++;
+  // 今あるリングを1本外へ。押し出し先で長すぎるブロックは分ける
+  const moved = [];
+  for (const b of blocks) { b.ts += 1; moved.push(b); }
+  blocks = [];
+  const bySlot = {};
+  for (const b of moved) (bySlot[b.ts] = bySlot[b.ts] || []).push(b);
+  for (const s in bySlot) blocks.push(...splitIfLong(+s, bySlot[s]));
+  // 中心から新しいリング
+  const hp = 1 + Math.floor(elapsed / 60) * CFG.HP_PER_MIN;
+  for (const b of newRing(-1, hp)) { b.ts = 0; blocks.push(b); }
+}
+const ringInterval = () => Math.max(CFG.INTERVAL_MIN, CFG.RING_INTERVAL - CFG.INTERVAL_DEC * ringsSpawned);
+
+// ===== 進行 =====
+function readyBall() {
+  state = 'ready';
+  orbs = []; shots = [];
+  balls = [{ x: 0, y: 0, vx: 0, vy: 0, trail: [], pierce: 0 }];
+  stickBall();
+}
+function stickBall() {
+  const r = CFG.PADDLE_R - CFG.PADDLE_W / 2 - CFG.BALL_R - 1;
+  balls[0].x = Math.cos(paddleA) * r;
+  balls[0].y = Math.sin(paddleA) * r;
+}
+function launch() {
+  if (state !== 'ready') return;
+  const n = 1 + eq.ball;
+  const src = balls[0];
+  balls = [];
+  for (let i = 0; i < n; i++) {
+    const spread = (i - (n - 1) / 2) * 0.35;
+    const a = paddleA + Math.PI + spread + (Math.random() - 0.5) * 0.2;
+    balls.push({ x: src.x, y: src.y, vx: Math.cos(a) * CFG.SPEED, vy: Math.sin(a) * CFG.SPEED, trail: [], pierce: eq.pierce });
+  }
+  state = 'play';
+}
+
+function startGame() {
+  score = 0; lives = CFG.LIVES; elapsed = 0;
+  level = 1; xp = 0; xpNext = CFG.XP_FIRST;
+  for (const k of EQ_KEYS) eq[k] = 0;
+  paddleA = Math.PI / 2;
+  ringsSpawned = 0; ringTimer = ringInterval(); turretTimer = CFG.TURRET_INT;
+  blocks = [];
+  for (let s = 0; s < CFG.START_RINGS; s++) blocks.push(...newRing(s, 1));
+  show(null);
+  readyBall();
+}
+
+// ===== 経験値とレベル =====
+function dropOrb(x, y) {
+  const r = Math.hypot(x, y) || 1;
+  orbs.push({ x, y, vx: x / r * 20, vy: y / r * 20 });
+}
+function gainXp() {
+  xp++;
+  score += 2;
+  if (xp >= xpNext && state === 'play') levelUp();
+}
+function levelUp() {
+  xp -= xpNext;
+  level++;
+  xpNext += CFG.XP_STEP;
+  state = 'levelup';
+  // 最大でない装備から3つ。足りなければ残機+1を混ぜる
+  const pool = EQ_KEYS.filter(k => eq[k] < EQUIP[k].max).sort(() => Math.random() - 0.5);
+  const picks = pool.slice(0, 3);
+  while (picks.length < 3 && !picks.includes('life')) picks.push('life');
+  $('lvTitle').textContent = 'LEVEL ' + level;
+  $('cards').innerHTML = picks.map((k, i) => {
+    if (k === 'life') return '<button class="card" data-k="life"><b>残機+1</b><span>残機を1つ増やす(最大' + CFG.MAX_LIVES + ')</span></button>';
+    const d = EQUIP[k], nl = eq[k] + 1;
+    return '<button class="card" data-k="' + k + '"><b>' + d.name + ' Lv' + nl + '</b><span>' + d.desc(nl) + '</span></button>';
+  }).join('');
+  show('lvup');
+}
+function pickEquip(k) {
+  if (k === 'life') lives = Math.min(lives + 1, CFG.MAX_LIVES);
+  else eq[k] = Math.min(eq[k] + 1, EQUIP[k].max);
+  show(null);
+  state = 'play';
+  if (xp >= xpNext) levelUp();
+}
+$('cards').addEventListener('click', e => {
+  const b = e.target.closest('.card');
+  if (b) pickEquip(b.dataset.k);
+});
+
+function updateOrbs(dt) {
+  const g = CFG.GRAVITY * CFG.ORB_GRAVITY;
+  const inner = CFG.PADDLE_R - CFG.PADDLE_W / 2 - CFG.ORB_R, outer = CFG.PADDLE_R + CFG.PADDLE_W / 2 + CFG.ORB_R;
+  const arc = arcNow(), pads = paddleAngles();
+  const magR = CFG.MAG_PER_LV * eq.magnet;
+  for (let i = orbs.length - 1; i >= 0; i--) {
+    const o = orbs[i];
+    const r = Math.hypot(o.x, o.y) || 0.001;
+    o.vx += g * o.x / r * dt; o.vy += g * o.y / r * dt;
+    o.x += o.vx * dt; o.y += o.vy * dt;
+    const phi = Math.atan2(o.y, o.x);
+    // 磁力: 近いパドルの方へ回して寄せる
+    if (magR > 0 && r > 60) {
+      let best = null;
+      for (const p of pads) { const d = wrap(phi - p); if (Math.abs(d) < magR + arc && (best === null || Math.abs(d) < Math.abs(best))) best = d; }
+      if (best !== null && Math.abs(best) > 0.02) {
+        const da = -Math.sign(best) * Math.min(Math.abs(best), CFG.MAG_SPEED * dt);
+        const c = Math.cos(da), s = Math.sin(da);
+        [o.x, o.y] = [o.x * c - o.y * s, o.x * s + o.y * c];
+        [o.vx, o.vy] = [o.vx * c - o.vy * s, o.vx * s + o.vy * c];
+      }
+    }
+    const r2 = Math.hypot(o.x, o.y);
+    if (r2 >= inner && r2 <= outer) {
+      const ph = Math.atan2(o.y, o.x);
+      if (pads.some(p => Math.abs(wrap(ph - p)) <= arc + CFG.ORB_R / CFG.PADDLE_R)) {
+        orbs.splice(i, 1);
+        gainXp();
+        if (state !== 'play') return;
+        continue;
+      }
+    }
+    if (r2 > CFG.R + CFG.ORB_R * 2) orbs.splice(i, 1);
+  }
+}
+
+// ===== 砲台 =====
+function updateTurrets(dt) {
+  if (eq.turret <= 0) return;
+  turretTimer -= dt;
+  if (turretTimer > 0) return;
+  turretTimer = CFG.TURRET_INT;
+  for (const a of turretAngles()) {
+    shots.push({ x: Math.cos(a) * (CFG.R - 6), y: Math.sin(a) * (CFG.R - 6), vx: -Math.cos(a) * CFG.SHOT_SPEED, vy: -Math.sin(a) * CFG.SHOT_SPEED });
+  }
+}
+function updateShots(dt) {
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i];
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    const r = Math.hypot(s.x, s.y);
+    if (r < CFG.CORE_R) { shots.splice(i, 1); continue; }
+    for (const b of blocks) {
+      const q = closestOnBlock(b, s.x, s.y);
+      if (Math.hypot(s.x - q[0], s.y - q[1]) < 3) { damage(b, 1); shots.splice(i, 1); break; }
+    }
+  }
+}
+
+// ===== 当たり判定 =====
+function closestOnBlock(b, x, y) {
+  const [r0, r1] = blockR(b);
+  const ha = blockHA(b);
+  const r = Math.hypot(x, y);
+  const phi = Math.atan2(y, x);
+  const d = clamp(wrap(phi - b.a), -ha, ha);
+  const rq = clamp(r, Math.max(r0, 0), r1);
+  const aq = b.a + d;
+  return [Math.cos(aq) * rq, Math.sin(aq) * rq];
+}
+
+function breakBlock(b) {
+  const i = blocks.indexOf(b);
+  if (i < 0) return;
+  blocks.splice(i, 1);
+  score += 10;
+  const [r0, r1] = blockR(b);
+  const rm = Math.max((r0 + r1) / 2, 2);
+  dropOrb(Math.cos(b.a) * rm, Math.sin(b.a) * rm);
+}
+function damage(b, n) {
+  b.hp -= n; b.flash = 0.12;
+  score += 1;
+  if (b.hp <= 0) breakBlock(b);
+}
+function blast(x, y, except) {
+  if (eq.blast <= 0) return;
+  const R = CFG.BLAST_PER_LV * eq.blast;
+  for (const b of blocks.slice()) {
+    if (b === except) continue;
+    const q = closestOnBlock(b, x, y);
+    if (Math.hypot(x - q[0], y - q[1]) <= R) damage(b, 1);
+  }
+}
+
+// 1つのボールを少し進める。円の外に出たら false
+function stepBall(ball, h) {
+  const r = Math.hypot(ball.x, ball.y);
+  if (r > 0.001) {
+    ball.vx += CFG.GRAVITY * ball.x / r * h;
+    ball.vy += CFG.GRAVITY * ball.y / r * h;
+  }
+  ball.x += ball.vx * h;
+  ball.y += ball.vy * h;
+
+  // 中心の核(壊れない)
+  const rc = Math.hypot(ball.x, ball.y);
+  if (rc < CFG.CORE_R + CFG.BALL_R) {
+    const nx = ball.x / (rc || 1), ny = ball.y / (rc || 1);
+    ball.x = nx * (CFG.CORE_R + CFG.BALL_R); ball.y = ny * (CFG.CORE_R + CFG.BALL_R);
+    const vn = ball.vx * nx + ball.vy * ny;
+    if (vn < 0) { ball.vx -= 2 * vn * nx; ball.vy -= 2 * vn * ny; }
+  }
+
+  // ブロック
+  let hit = null, hq = null, hd = Infinity;
+  for (const b of blocks) {
+    const q = closestOnBlock(b, ball.x, ball.y);
+    const d = Math.hypot(ball.x - q[0], ball.y - q[1]);
+    if (d < CFG.BALL_R && d < hd) { hit = b; hq = q; hd = d; }
+  }
+  if (hit) {
+    if (ball.pierce > 0) {
+      ball.pierce--;
+      blast(hq[0], hq[1], hit);
+      breakBlock(hit); // 貫通: 跳ね返らずに壊す
+    } else {
+      let nx, ny;
+      if (hd > 1e-6) { nx = (ball.x - hq[0]) / hd; ny = (ball.y - hq[1]) / hd; }
+      else {
+        const [r0, r1] = blockR(hit), rm = (r0 + r1) / 2;
+        const l = Math.hypot(ball.x - Math.cos(hit.a) * rm, ball.y - Math.sin(hit.a) * rm) || 1;
+        nx = (ball.x - Math.cos(hit.a) * rm) / l; ny = (ball.y - Math.sin(hit.a) * rm) / l;
+      }
+      ball.x = hq[0] + nx * CFG.BALL_R;
+      ball.y = hq[1] + ny * CFG.BALL_R;
+      const vn = ball.vx * nx + ball.vy * ny;
+      if (vn < 0) { ball.vx -= 2 * vn * nx; ball.vy -= 2 * vn * ny; }
+      blast(hq[0], hq[1], hit);
+      damage(hit, 1);
+    }
+  }
+
+  // パドル
+  const r2 = Math.hypot(ball.x, ball.y);
+  const vr = (ball.vx * ball.x + ball.vy * ball.y) / (r2 || 1);
+  const inner = CFG.PADDLE_R - CFG.PADDLE_W / 2, outer = CFG.PADDLE_R + CFG.PADDLE_W / 2;
+  if (vr > 0 && r2 + CFG.BALL_R >= inner && r2 - CFG.BALL_R <= outer) {
+    const phi = Math.atan2(ball.y, ball.x), arc = arcNow();
+    for (const p of paddleAngles()) {
+      const d = wrap(phi - p);
+      if (Math.abs(d) > arc + CFG.BALL_R / CFG.PADDLE_R) continue;
+      const off = clamp(d / arc, -1, 1);
+      const a = Math.atan2(-ball.y, -ball.x) - off * CFG.MAX_BOUNCE;
+      ball.vx = Math.cos(a) * CFG.SPEED;
+      ball.vy = Math.sin(a) * CFG.SPEED;
+      ball.pierce = eq.pierce;
+      const pr = inner - CFG.BALL_R - 0.1;
+      ball.x = ball.x / r2 * pr; ball.y = ball.y / r2 * pr;
+      break;
+    }
+  }
+  return Math.hypot(ball.x, ball.y) <= CFG.R + CFG.BALL_R * 3;
+}
+
+function step(h) {
+  for (let i = balls.length - 1; i >= 0; i--) {
+    if (!stepBall(balls[i], h)) balls.splice(i, 1);
+  }
+  if (balls.length === 0) miss();
+}
+
+// リングの押し出しとゲームオーバーの判定
+function updateRings(dt) {
+  if (state === 'play') {
+    ringTimer -= dt;
+    if (ringTimer <= 0) { spawnRing(); ringTimer = ringInterval(); }
+  }
+  let outerMost = 0;
+  for (const b of blocks) {
+    if (b.slot < b.ts) b.slot = Math.min(b.ts, b.slot + CFG.PUSH_SPEED * dt);
+    outerMost = Math.max(outerMost, blockR(b)[1]);
+  }
+  if ((state === 'play' || state === 'ready') && outerMost >= CFG.DANGER_R) gameOver('リングが外周まで届きました');
+  return outerMost;
+}
+
+function miss() {
+  lives--;
+  missFlash = 0.35;
+  if (lives <= 0) gameOver('残機がなくなりました');
+  else readyBall();
+}
+
+function gameOver(why) {
+  state = 'over';
+  if (score > best) { best = score; try { localStorage.setItem(BEST_KEY, best); } catch (e) {} }
+  $('overWhy').textContent = why;
+  $('overTime').textContent = '耐えた時間 ' + fmtTime(elapsed) + ' / LEVEL ' + level;
+  $('overScore').textContent = 'SCORE ' + score + ' / BEST ' + best;
+  show('over');
+}
+
+function show(id) {
+  for (const s of ['home', 'lvup', 'over']) $(s).classList.toggle('on', s === id);
+  if (id === 'home') $('bestTxt').textContent = best ? 'BEST ' + best : '';
+}
+
+// ===== 入力(舵輪) =====
+const pointers = new Map();
+function wheelAngle(x, y) {
+  return Math.hypot(x - hx, y - hy) < CFG.WHEEL_DEAD ? null : Math.atan2(y - hy, x - hx);
+}
+let wheelVel = 0; // 慣性で回っている舵輪の速さ(rad/秒)
+const wheelHeld = () => [...pointers.values()].some(p => p.wheel);
+cv.addEventListener('pointerdown', e => {
+  const wheel = e.clientY > cy + Rg;
+  if (wheel) wheelVel = 0; // 触れたらその場で止まる
+  pointers.set(e.pointerId, { psi: wheel ? wheelAngle(e.clientX, e.clientY) : null, wheel, moved: 0, lx: e.clientX, ly: e.clientY, t: performance.now(), samples: [] });
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  p.moved += Math.hypot(e.clientX - p.lx, e.clientY - p.ly);
+  p.lx = e.clientX; p.ly = e.clientY;
+  if (!p.wheel) return;
+  const psi = wheelAngle(e.clientX, e.clientY);
+  if (psi !== null && p.psi !== null && (state === 'play' || state === 'ready')) {
+    // 舵輪を回した角度 × ギア比 だけリング(パドル)が回る
+    const d = wrap(psi - p.psi);
+    paddleA = wrap(paddleA + d * gearRatio);
+    const now = performance.now();
+    p.samples.push([now, d]);
+    while (p.samples.length && now - p.samples[0][0] > CFG.WHEEL_SAMPLE * 1000) p.samples.shift();
+  }
+  p.psi = psi;
+});
+const endPointer = e => {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  pointers.delete(e.pointerId);
+  // 離した時の速さで回り続ける
+  if (p.wheel && p.samples.length && (state === 'play' || state === 'ready')) {
+    const now = performance.now();
+    const recent = p.samples.filter(s => now - s[0] <= CFG.WHEEL_SAMPLE * 1000);
+    if (recent.length >= 2) {
+      const span = Math.max((now - recent[0][0]) / 1000, 1 / 60);
+      const v = recent.reduce((a, s) => a + s[1], 0) / span;
+      if (Math.abs(v) >= CFG.WHEEL_FLICK) wheelVel = clamp(v, -CFG.WHEEL_MAX, CFG.WHEEL_MAX);
+    }
+  }
+  if (p.moved < 10 && performance.now() - p.t < 350) launch();
+};
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', e => pointers.delete(e.pointerId));
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (e.key === ' ') { e.preventDefault(); launch(); }
+  if (state === 'levelup' && /^[123]$/.test(e.key)) {
+    const c = document.querySelectorAll('.card')[+e.key - 1];
+    if (c) pickEquip(c.dataset.k);
+  }
+});
+window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+$('btnStart').onclick = startGame;
+$('btnRetry').onclick = startGame;
+$('btnHome').onclick = () => { state = 'home'; show('home'); };
+show('home');
+
+// ===== 描画 =====
+function blockColor(b) { return COLORS[Math.min(b.hp - 1, COLORS.length - 1)]; }
+
+function gearPath(x, y, N, r, a0) {
+  const h = Math.PI / N, r0 = r - th / 2, r1 = r + th / 2;
+  ctx.beginPath();
+  for (let k = 0; k < N; k++) {
+    const a = a0 + TAU * k / N;
+    const pts = [[r0, a - 0.58 * h], [r1, a - 0.3 * h], [r1, a + 0.3 * h], [r0, a + 0.58 * h]];
+    for (let j = 0; j < 4; j++) {
+      const px = x + Math.cos(pts[j][1]) * pts[j][0], py = y + Math.sin(pts[j][1]) * pts[j][0];
+      if (k === 0 && j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+  }
+  ctx.closePath();
+}
+
+function drawGear(x, y, N, r, a0, fill, holes) {
+  gearPath(x, y, N, r, a0);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  if (holes) {
+    ctx.fillStyle = '#0b0c10';
+    for (let k = 0; k < holes; k++) {
+      const a = a0 + TAU * k / holes;
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(a) * r * 0.56, y + Math.sin(a) * r * 0.56, r * 0.17, 0, TAU);
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = '#3c4252';
+  ctx.beginPath(); ctx.arc(x, y, Math.max(5, r * 0.2), 0, TAU); ctx.fill();
+  ctx.fillStyle = '#0b0c10';
+  ctx.beginPath(); ctx.arc(x, y, Math.max(2, r * 0.06), 0, TAU); ctx.fill();
+}
+
+function drawWheel(a0) {
+  const rim = rh * 0.74;
+  ctx.save();
+  ctx.translate(hx, hy);
+  ctx.rotate(a0);
+  ctx.lineCap = 'round';
+  for (let k = 0; k < 8; k++) {
+    const a = TAU * k / 8;
+    ctx.strokeStyle = '#5a6172';
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * rh * 0.9, Math.sin(a) * rh * 0.9); ctx.stroke();
+    ctx.fillStyle = '#6b7386';
+    ctx.beginPath(); ctx.arc(Math.cos(a) * rh * 0.92, Math.sin(a) * rh * 0.92, 6.5, 0, TAU); ctx.fill();
+  }
+  ctx.strokeStyle = '#6b7386';
+  ctx.lineWidth = 9;
+  ctx.beginPath(); ctx.arc(0, 0, rim, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, rim, 0, TAU); ctx.stroke();
+  ctx.fillStyle = '#6b7386';
+  ctx.beginPath(); ctx.arc(0, 0, rh * 0.16, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ff7a45';
+  ctx.beginPath(); ctx.arc(0, 0, rh * 0.07, 0, TAU); ctx.fill();
+  ctx.restore();
+  // パドルの位置を示す印
+  const pr = rh + 4;
+  ctx.fillStyle = '#ff7a45';
+  for (const pa of paddleAngles()) {
+    ctx.beginPath();
+    ctx.moveTo(hx + Math.cos(pa) * (pr - 8), hy + Math.sin(pa) * (pr - 8));
+    ctx.lineTo(hx + Math.cos(pa + 0.09) * (pr + 6), hy + Math.sin(pa + 0.09) * (pr + 6));
+    ctx.lineTo(hx + Math.cos(pa - 0.09) * (pr + 6), hy + Math.sin(pa - 0.09) * (pr + 6));
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+let outerMost = 0;
+function draw(now) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#0b0c10';
+  ctx.fillRect(0, 0, W, H);
+
+  // ギア列(リング → 中継 → 舵輪の大ギア)
+  const thR = paddleA;
+  const thB = meshAngle(thR, Nr, Nb);   // 中継の大きい方
+  const thD = meshAngle(thB, Ns, Nd);   // 同じ軸の小さい方 → 舵輪の大ギア
+  drawGear(hx, hy, Nd, rd, thD, '#1c202a', 6);
+  drawGear(ix, iy, Ns, rs, thB, '#1f232e', 0);
+  drawGear(ix, iy, Nb, rb, thB, '#2a2f3c', Nb >= 20 ? 5 : 0);
+  ctx.fillStyle = '#4a5162';
+  ctx.beginPath(); ctx.arc(ix, iy, Math.max(5, rs * 0.35), 0, TAU); ctx.fill();
+  drawGear(cx, cy, Nr, Rg, thR, missFlash > 0 ? '#5a2a2a' : '#262b37', 0);
+
+  // フィールド
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  const g = ctx.createRadialGradient(0, 0, 10, 0, 0, CFG.R);
+  g.addColorStop(0, '#1d2030');
+  g.addColorStop(1, '#101219');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, CFG.R, 0, TAU); ctx.fill();
+  ctx.strokeStyle = missFlash > 0 ? 'rgba(255,80,80,' + (missFlash / 0.35) + ')' : '#323849';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 24; i++) {
+    const a = thR + i / 24 * TAU;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * 100, Math.sin(a) * 100);
+    ctx.lineTo(Math.cos(a) * 150, Math.sin(a) * 150);
+    ctx.stroke();
+  }
+
+  // 危険ライン(近づくほど濃く)
+  const near = clamp((outerMost - (CFG.DANGER_R - 40)) / 40, 0, 1);
+  const pulse = near > 0.5 ? 0.5 + 0.5 * Math.sin(now / 90) : 1;
+  ctx.strokeStyle = 'rgba(255,60,60,' + (0.2 + 0.7 * near * pulse) + ')';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath(); ctx.arc(0, 0, CFG.DANGER_R, 0, TAU); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // ブロック
+  for (const b of blocks) {
+    const [r0, r1] = blockR(b);
+    const ha = blockHA(b);
+    ctx.beginPath();
+    ctx.arc(0, 0, r1, b.a - ha, b.a + ha);
+    ctx.arc(0, 0, Math.max(r0, 0.1), b.a + ha, b.a - ha, true);
+    ctx.closePath();
+    ctx.fillStyle = b.flash > 0 ? '#ffffff' : blockColor(b);
+    ctx.fill();
+  }
+
+  // 中心の核(次のリングまでの時間を表示)
+  ctx.fillStyle = '#2b2f3c';
+  ctx.beginPath(); ctx.arc(0, 0, CFG.CORE_R, 0, TAU); ctx.fill();
+  if (state !== 'home') {
+    const t = 1 - clamp(ringTimer / ringInterval(), 0, 1);
+    ctx.fillStyle = t > 0.85 ? '#ff4d4d' : '#ffd166';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, CFG.CORE_R - 3, -Math.PI / 2, -Math.PI / 2 + TAU * t); ctx.closePath(); ctx.fill();
+  }
+
+  // 経験値の粒
+  ctx.fillStyle = '#7dffb0';
+  for (const o of orbs) { ctx.beginPath(); ctx.arc(o.x, o.y, CFG.ORB_R, 0, TAU); ctx.fill(); }
+
+  // 砲台の弾
+  ctx.fillStyle = '#ffd166';
+  for (const s of shots) { ctx.beginPath(); ctx.arc(s.x, s.y, 3, 0, TAU); ctx.fill(); }
+
+  // パドル
+  ctx.strokeStyle = '#ff7a45';
+  ctx.lineWidth = CFG.PADDLE_W;
+  ctx.lineCap = 'round';
+  const arc = arcNow();
+  for (const p of paddleAngles()) {
+    ctx.beginPath();
+    ctx.arc(0, 0, CFG.PADDLE_R, p - arc, p + arc);
+    ctx.stroke();
+  }
+
+  // 砲台(リングの縁、リングと一緒に回る)
+  for (const a of turretAngles()) {
+    ctx.save();
+    ctx.rotate(a);
+    ctx.fillStyle = '#6b7386';
+    ctx.fillRect(CFG.R - 10, -6, 12, 12);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(CFG.R - 16, -2, 8, 4);
+    ctx.restore();
+  }
+
+  // ボール
+  for (const ball of balls) {
+    const tr = ball.trail;
+    for (let i = 0; i < tr.length; i++) {
+      ctx.fillStyle = 'rgba(255,255,255,' + (i / tr.length * 0.25) + ')';
+      ctx.beginPath(); ctx.arc(tr[i][0], tr[i][1], CFG.BALL_R * (0.4 + 0.6 * i / tr.length), 0, TAU); ctx.fill();
+    }
+    if (state === 'play' || state === 'ready' || state === 'levelup') {
+      ctx.fillStyle = ball.pierce > 0 ? '#ffd166' : '#ffffff';
+      ctx.beginPath(); ctx.arc(ball.x, ball.y, CFG.BALL_R, 0, TAU); ctx.fill();
+    }
+  }
+  if (state === 'ready') {
+    ctx.fillStyle = 'rgba(236,232,225,0.6)';
+    ctx.font = '500 13px "Chakra Petch", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('タップで発射', 0, Math.sin(paddleA) > 0 ? -118 : 118);
+  }
+  ctx.restore();
+
+  // 舵輪
+  drawWheel(thD);
+
+  // HUD 1行目: 時間・レベル・残機
+  ctx.fillStyle = '#ece8e1';
+  ctx.font = '700 16px "Chakra Petch", system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText(fmtTime(elapsed), 16, 22);
+  ctx.textAlign = 'center';
+  ctx.fillText('LV ' + level + '   ' + score, W / 2, 22);
+  for (let i = 0; i < lives; i++) {
+    ctx.fillStyle = '#ff7a45';
+    ctx.beginPath(); ctx.arc(W - 20 - i * 16, 22, 5, 0, TAU); ctx.fill();
+  }
+  // 2行目: 経験値バー
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillRect(16, 40, W - 32, 5);
+  ctx.fillStyle = '#7dffb0';
+  ctx.fillRect(16, 40, (W - 32) * clamp(xp / xpNext, 0, 1), 5);
+  // 3行目: 装備
+  ctx.font = '700 12px "Hiragino Sans","Noto Sans JP",sans-serif';
+  ctx.textAlign = 'left';
+  let x = 16;
+  for (const k of EQ_KEYS) {
+    if (!eq[k]) continue;
+    const label = EQUIP[k].short + ' ' + eq[k];
+    const w = ctx.measureText(label).width + 16;
+    if (x + w > W - 16) break;
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.strokeStyle = '#3a4050';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, 54, w, 20, 10); else ctx.rect(x, 54, w, 20);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ece8e1';
+    ctx.fillText(label, x + 8, 64.5);
+    x += w + 6;
+  }
+}
+
+// ===== ループ =====
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min((now - lastT) / 1000, 1 / 30);
+  lastT = now;
+
+  if (state === 'play' || state === 'ready') {
+    if (keys.ArrowRight) paddleA -= CFG.KEY_SPEED * dt;
+    if (keys.ArrowLeft) paddleA += CFG.KEY_SPEED * dt;
+    paddleA = wrap(paddleA);
+  }
+  // 舵輪の慣性: 速い間は指数的に、遅くなったら一定の量で減速して止める
+  if (wheelVel !== 0 && !wheelHeld() && (state === 'play' || state === 'ready')) {
+    paddleA = wrap(paddleA + wheelVel * dt * gearRatio);
+    if (Math.abs(wheelVel) > CFG.WHEEL_SLOW) wheelVel *= Math.exp(-dt / CFG.WHEEL_TAU);
+    else {
+      const nv = wheelVel - Math.sign(wheelVel) * CFG.WHEEL_BRAKE * dt;
+      wheelVel = Math.sign(nv) === Math.sign(wheelVel) ? nv : 0;
+    }
+  }
+  if (state !== 'play' && state !== 'ready') wheelVel = 0;
+  if (state === 'ready') stickBall();
+  if (state === 'play') {
+    elapsed += dt;
+    const h = dt / CFG.SUBSTEPS;
+    for (let i = 0; i < CFG.SUBSTEPS && state === 'play'; i++) step(h);
+    if (state === 'play') updateTurrets(dt);
+    if (state === 'play') updateShots(dt);
+    if (state === 'play') updateOrbs(dt);
+    for (const b of balls) { b.trail.push([b.x, b.y]); if (b.trail.length > 10) b.trail.shift(); }
+  }
+  if (state === 'play' || state === 'ready') outerMost = updateRings(dt);
+  for (const b of blocks) if (b.flash > 0) b.flash -= dt;
+  if (missFlash > 0) missFlash -= dt;
+
+  draw(now);
+  requestAnimationFrame(frame);
+}
+for (const k of EQ_KEYS) eq[k] = 0;
+for (let s = 0; s < CFG.START_RINGS; s++) blocks.push(...newRing(s, 1));
+balls = [{ x: 0, y: 0, vx: 0, vy: 0, trail: [], pierce: 0 }];
+stickBall();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
