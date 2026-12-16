@@ -657,10 +657,18 @@ function wheelAngle(x, y) {
 }
 let wheelVel = 0; // 慣性で回っている舵輪の速さ(rad/秒)
 const wheelHeld = () => [...pointers.values()].some(p => p.wheel);
+// リングのギアを直接回せる帯(パドルの少し内側から歯の外側まで)
+function onRingBand(x, y) {
+  const d = Math.hypot(x - cx, y - cy);
+  return d >= (CFG.PADDLE_R - 12) * scale && d <= Rg + th / 2 + 14;
+}
+const ringAngle = (x, y) => Math.atan2(y - cy, x - cx);
 cv.addEventListener('pointerdown', e => {
-  const wheel = e.clientY > cy + Rg;
+  const ring = onRingBand(e.clientX, e.clientY);
+  const wheel = ring || e.clientY > cy + Rg;
   if (wheel) wheelVel = 0; // 触れたらその場で止まる
-  pointers.set(e.pointerId, { psi: wheel ? wheelAngle(e.clientX, e.clientY) : null, wheel, moved: 0, lx: e.clientX, ly: e.clientY, t: performance.now(), samples: [] });
+  const psi = ring ? ringAngle(e.clientX, e.clientY) : wheel ? wheelAngle(e.clientX, e.clientY) : null;
+  pointers.set(e.pointerId, { psi, wheel, ring, moved: 0, lx: e.clientX, ly: e.clientY, t: performance.now(), samples: [] });
   cv.setPointerCapture(e.pointerId);
 });
 cv.addEventListener('pointermove', e => {
@@ -669,10 +677,11 @@ cv.addEventListener('pointermove', e => {
   p.moved += Math.hypot(e.clientX - p.lx, e.clientY - p.ly);
   p.lx = e.clientX; p.ly = e.clientY;
   if (!p.wheel) return;
-  const psi = wheelAngle(e.clientX, e.clientY);
+  const psi = p.ring ? ringAngle(e.clientX, e.clientY) : wheelAngle(e.clientX, e.clientY);
   if (psi !== null && p.psi !== null && (state === 'play' || state === 'ready')) {
-    // 舵輪を回した角度 × ギア比 だけリング(パドル)が回る
-    const d = wrap(psi - p.psi);
+    // 舵輪を回した角度 × ギア比 だけリング(パドル)が回る。リングを直接回す時は指と同じ角度
+    // (慣性の計算のため、舵輪の回転量に直して扱う)
+    const d = p.ring ? wrap(psi - p.psi) / gearRatio : wrap(psi - p.psi);
     paddleA = wrap(paddleA + d * gearRatio);
     const now = performance.now();
     p.samples.push([now, d]);
