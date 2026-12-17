@@ -208,7 +208,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v0.5.0';
+const VERSION = 'v0.5.1';
 const BEST_KEY = 'caprame-ringbreak-best';
 const SET_KEY = 'caprame-ringbreak-settings';
 const settings = { gear: 'std', se: true, tick: true };
@@ -265,13 +265,28 @@ layout();
 // ===== 効果音(ブラウザの中で音を作る) =====
 let actx = null, master = null, noiseBuf = null, voices = 0;
 const lastPlay = {};
+let unlocked = false;
+// iPhone(iOS 17以降のSafari): 'playback' にするとマナーモード中も鳴る(他のアプリの音楽は止まる)
+function setAudioSession() {
+  try { if (navigator.audioSession) navigator.audioSession.type = settings.se ? 'playback' : 'auto'; } catch (e) {}
+}
 function audioInit() {
-  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  if (!settings.se) return;
   try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    actx = new AC();
-    master = actx.createGain(); master.gain.value = 0.35; master.connect(actx.destination);
-  } catch (e) { actx = null; }
+    if (!actx) {
+      setAudioSession();
+      const AC = window.AudioContext || window.webkitAudioContext;
+      actx = new AC();
+      master = actx.createGain(); master.gain.value = 0.35; master.connect(actx.destination);
+    }
+    if (actx.state !== 'running') actx.resume();
+    // 触れた瞬間に無音を1回鳴らして、確実に音を出せる状態にする
+    if (!unlocked) {
+      const b = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource();
+      src.buffer = b; src.connect(actx.destination); src.start(0);
+      unlocked = true;
+    }
+  } catch (e) {}
 }
 function tone(freq, dur, type, vol, f2, delay) {
   const t = actx.currentTime + (delay || 0);
@@ -420,6 +435,7 @@ function launch() {
 }
 
 function startGame() {
+  audioInit();
   score = 0; lives = CFG.LIVES; elapsed = 0; blocksBroken = 0; capsTaken = 0;
   level = 1; xp = 0; xpNext = CFG.XP_FIRST;
   for (const k of EQ_KEYS) eq[k] = 0;
@@ -821,6 +837,7 @@ function openSettings() {
   show('set');
 }
 function closeSettings() {
+  audioInit();
   if (prevState === 'home') { state = 'home'; show('home'); return; }
   state = prevState;
   show(null);
@@ -829,7 +846,7 @@ $('btnSet').onclick = openSettings;
 $('btnResume').onclick = closeSettings;
 $('btnQuit').onclick = () => { state = 'home'; prevState = 'home'; show('home'); };
 for (const b of document.querySelectorAll('[data-gear]')) b.onclick = () => { settings.gear = b.dataset.gear; saveSettings(); layout(); refreshSettings(); };
-$('tgSe').onclick = () => { settings.se = !settings.se; saveSettings(); refreshSettings(); audioInit(); };
+$('tgSe').onclick = () => { settings.se = !settings.se; saveSettings(); refreshSettings(); setAudioSession(); audioInit(); };
 $('tgTick').onclick = () => { settings.tick = !settings.tick; saveSettings(); refreshSettings(); };
 $('verTxt').textContent = VERSION;
 window.addEventListener('pointerdown', audioInit, true);
