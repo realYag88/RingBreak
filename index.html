@@ -39,6 +39,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <p class="sub">中心から迫るリングを、外へ引っぱられるボールで崩す</p>
   <p class="stat" id="bestTxt"></p>
   <button class="pri" id="btnStart">スタート</button>
+  <button id="btnRecs">記録</button>
   <p class="sub" id="verTxt"></p>
   <div class="ad-game" id="adHome"><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-4013882237998851" data-ad-slot="1922639370" data-ad-format="horizontal" data-full-width-responsive="false"></ins></div>
 </div>
@@ -60,6 +61,32 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .tog.sel{background:var(--acc);border-color:var(--acc);color:#1a0d06}
 </style>
 <button id="btnSet" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="#ece8e1"><circle cx="12" cy="12" r="8.5" stroke-width="3.6" stroke-dasharray="3.3 3.38"/><circle cx="12" cy="12" r="6" stroke-width="2.2"/><circle cx="12" cy="12" r="2.2" stroke-width="1.8"/></svg></button>
+
+<style>
+#recs{justify-content:flex-start;padding-top:32px}
+#recList{width:100%;max-width:360px;display:grid;gap:8px;margin:0;padding:0;list-style:none}
+#recList li{display:grid;grid-template-columns:36px 1fr;gap:2px 10px;align-items:center;text-align:left;padding:8px 12px;border-radius:14px;background:#151820;border:1px solid #2a2f3c}
+#recList li.top{border-color:var(--acc);background:#1d1712}
+#recList .no{grid-row:span 2;font-size:20px;font-weight:700;text-align:center;opacity:.8}
+#recList li.top .no{color:var(--acc);opacity:1}
+#recList .sc{font-size:20px;font-weight:700;line-height:1.2}
+#recList .meta{font-size:12px;opacity:.7}
+.recEmpty{opacity:.7;font-size:14px;margin:0}
+#recs .btns{max-width:360px}
+[hidden]{display:none!important}
+.recRank{margin:0;font-size:13px}
+#recList .meta span{white-space:nowrap}
+.recRank b{color:var(--acc)}
+</style>
+<div id="recs" class="screen">
+  <p class="big">記録</p>
+  <p class="sub">この端末での上位10回</p>
+  <ol id="recList"></ol>
+  <p class="recEmpty" id="recEmpty" hidden>まだ記録がありません</p>
+  <div class="btns" id="recBtns"><button class="pri" id="btnRecBack">戻る</button><button id="btnRecClear">記録を消す</button></div>
+  <p class="sub" id="recConfirmTxt" hidden>記録をすべて消します。元に戻せません。</p>
+  <div class="btns" id="recConfirm" hidden><button id="btnRecNo">やめる</button><button class="pri" id="btnRecYes">消す</button></div>
+</div>
 
 <div id="set" class="screen">
   <p class="big">設定</p>
@@ -117,6 +144,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
     <p class="recWhy" id="overWhy"></p>
     <div class="recMain"><div><span>TIME</span><b id="rTime"></b></div><div><span>LEVEL</span><b id="rLv"></b></div></div>
     <div class="recScore"><span>SCORE</span><b id="rScore"></b><em id="rBest" hidden>BEST更新</em></div>
+    <p class="recRank" id="rRank"></p>
     <div class="recSub" id="rSub"></div>
     <div class="recEq" id="rEq"></div>
   </div>
@@ -218,14 +246,22 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v0.6.1';
+const VERSION = 'v0.7.0';
 const BEST_KEY = 'caprame-ringbreak-best';
+const REC_KEY = 'caprame-ringbreak-records';
+const REC_MAX = 10;
+let records = [];
+try { records = JSON.parse(localStorage.getItem(REC_KEY) || '[]'); } catch (e) { records = []; }
+if (!Array.isArray(records)) records = [];
+const saveRecords = () => { try { localStorage.setItem(REC_KEY, JSON.stringify(records)); } catch (e) {} };
 const SET_KEY = 'caprame-ringbreak-settings';
 const settings = { gear: 'std', se: true, tick: true, sens: 'gear' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) {} };
 let blocksBroken = 0, capsTaken = 0, prevState = 'play';
 try { best = +(localStorage.getItem(BEST_KEY) || localStorage.getItem('ringbreak_best')) || 0; } catch (e) {}
+// 記録がまだない時は、今までのベストスコアを1件目として引き継ぐ
+if (!records.length && best > 0) { records = [{ score: best }]; saveRecords(); }
 
 // ギアの感度: 「ギアどおり」以外は、舵輪1周でリングが回る量を設定の値にする(向きはギアの組み方どおり)
 function applySens() {
@@ -841,11 +877,19 @@ function gameOver(why) {
   $('rSub').textContent = '壊したブロック ' + blocksBroken + ' ・ 拾ったカプセル ' + capsTaken + ' ・ BEST ' + best;
   const eqs = EQ_KEYS.filter(k => eq[k]).map(k => EQUIP[k].short + ' ' + eq[k]);
   $('rEq').innerHTML = (eqs.length ? eqs : ['装備なし']).map(t => '<span>' + t + '</span>').join('');
+  // 自分の記録ランキングに追加(スコアの高い順に上位10件)
+  const rec = { score, time: Math.floor(elapsed), level, eq: { ...eq }, gear: settings.gear, date: d.getFullYear() + '/' + p2(d.getMonth() + 1) + '/' + p2(d.getDate()) };
+  records.push(rec);
+  records.sort((a, b) => b.score - a.score);
+  records = records.slice(0, REC_MAX);
+  saveRecords();
+  const rank = records.indexOf(rec) + 1;
+  $('rRank').innerHTML = rank ? '自分の記録で <b>' + rank + '位</b>' : '自分の記録ではランク外';
   show('over');
 }
 
 function show(id) {
-  for (const s of ['home', 'lvup', 'over', 'set']) $(s).classList.toggle('on', s === id);
+  for (const s of ['home', 'lvup', 'over', 'set', 'recs']) $(s).classList.toggle('on', s === id);
   if (id === 'home') $('bestTxt').textContent = best ? 'BEST ' + best : '';
   $('btnSet').classList.toggle('on', id === null || id === 'home');
   if (id === 'home' || id === 'over') loadAd(id);
@@ -954,6 +998,29 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { keys[e.key] = false; });
 
 $('btnStart').onclick = startGame;
+
+// ===== 記録の画面 =====
+function renderRecords() {
+  $('recEmpty').hidden = records.length > 0;
+  $('recList').innerHTML = records.map((r, i) => {
+    const eqs = r.eq ? EQ_KEYS.filter(k => r.eq[k]).map(k => EQUIP[k].short + r.eq[k]).join(' ') : '';
+    const meta = [r.date, r.time != null ? fmtTime(r.time) : null, r.level != null ? 'LV ' + r.level : null, r.gear ? (r.gear === 'big' ? '大きい舵輪' : '標準') : null, eqs].filter(Boolean).map(t => '<span>' + t + '</span>').join(' ・ ');
+    return '<li' + (i === 0 ? ' class="top"' : '') + '><span class="no">' + (i + 1) + '</span><span class="sc">' + r.score + '</span><span class="meta">' + (meta || '以前のベストスコア') + '</span></li>';
+  }).join('');
+  setConfirm(false);
+}
+function setConfirm(on) {
+  $('recBtns').hidden = on; $('recConfirm').hidden = !on; $('recConfirmTxt').hidden = !on;
+}
+$('btnRecs').onclick = () => { renderRecords(); show('recs'); };
+$('btnRecBack').onclick = () => show('home');
+$('btnRecClear').onclick = () => { if (records.length) setConfirm(true); };
+$('btnRecNo').onclick = () => setConfirm(false);
+$('btnRecYes').onclick = () => {
+  records = []; saveRecords();
+  best = 0; try { localStorage.removeItem(BEST_KEY); localStorage.removeItem('ringbreak_best'); } catch (e) {}
+  renderRecords();
+};
 $('btnRetry').onclick = startGame;
 $('btnHome').onclick = () => { state = 'home'; show('home'); };
 show('home');

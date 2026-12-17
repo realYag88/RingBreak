@@ -20,6 +20,6 @@
 - `icon.svg` … アイコン
 - `CHANGELOG.md` … 更新履歴
 
-ベストスコアと設定はこの端末のブラウザの中に保存されます(キー: `caprame-ringbreak-best`、`caprame-ringbreak-settings`)。
+ベストスコア・記録・設定はこの端末のブラウザの中に保存されます(キー: `caprame-ringbreak-best`、`caprame-ringbreak-records`、`caprame-ringbreak-settings`)。
 
-現在のバージョン: v0.6.1
+現在のバージョン: v0.7.0
