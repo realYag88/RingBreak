@@ -31,7 +31,10 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #bestTxt span{font-size:13px;letter-spacing:.12em;opacity:.55;margin-right:8px}
 #bestTxt b{font-size:22px}
 #verTxt{font-size:12px;opacity:.4}
-#home .homeSub{max-width:220px}
+#home .homeSub,#home .modeRow{max-width:270px}
+#btnRank{width:100%;max-width:270px}
+#home .modeRow button{font-size:17px;letter-spacing:.06em}
+#home .modeRow #btnEndless{background:transparent;color:var(--ink);border-color:var(--ink)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -42,7 +45,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <h1>RING<br><b>BREAK</b></h1>
   <p class="sub">舵輪を回して、迫るリングを砕け</p>
   <p class="stat" id="bestTxt"></p>
-  <button class="pri" id="btnStart">スタート</button>
+  <div class="btns modeRow"><button class="pri" id="btnStage">STAGE</button><button class="pri" id="btnEndless">ENDLESS</button></div>
   <button id="btnRank">ランキング</button>
   <div class="btns homeSub"><button id="btnHow">遊び方</button><button id="btnRecs">記録</button></div>
   <p class="sub" id="verTxt"></p>
@@ -85,6 +88,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 </style>
 <div id="recs" class="screen">
   <p class="big">記録</p>
+  <div class="seg modeTabs" id="recTabs"><button data-recm="endless">ENDLESS</button><button data-recm="stage">STAGE</button></div>
   <p class="sub">この端末での上位10回</p>
   <ol id="recList"></ol>
   <p class="recEmpty" id="recEmpty" hidden>まだ記録がありません</p>
@@ -96,7 +100,8 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 <style>
 /* オンラインランキング */
 #rank{justify-content:flex-start;padding-top:32px;gap:12px}
-#rank .seg{width:100%;max-width:240px}
+#rank .seg,.modeTabs{width:100%;max-width:240px}
+.modeTabs button{flex:1;min-height:36px;font-size:14px;letter-spacing:.06em}
 #rank .seg button{flex:1;min-height:40px;font-size:15px;letter-spacing:.08em}
 #rankList{width:100%;max-width:360px;display:grid;gap:6px;margin:0;padding:0;list-style:none}
 #rankList li{display:grid;grid-template-columns:32px 52px 1fr auto;gap:8px;align-items:center;text-align:left;padding:8px 12px;border-radius:14px;background:#151820;border:1px solid #2a2f3c}
@@ -126,6 +131,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 </style>
 <div id="rank" class="screen">
   <p class="big">RANKING</p>
+  <div class="seg modeTabs" id="rankModes"><button data-rmode="endless">ENDLESS</button><button data-rmode="stage">STAGE</button></div>
   <div class="seg" id="rankTabs"><button data-rp="day">DAY</button><button data-rp="week">WEEK</button></div>
   <p class="sub" id="rankSpan"></p>
   <p id="rankMine" hidden></p>
@@ -168,6 +174,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <p class="big" id="howTitle">あそびかた</p>
   <ul class="howPage" id="howBasic">
     <li>円状のブロック崩しです。</li>
+    <li>STAGEはLv5ごとにボスが現れ、Lv20のラスボスを倒すとクリアです。ボスの弾をよけながら、白い球を当ててください。ENDLESSは終わりなく続きます。</li>
     <li>舵輪を回すと、ギアでつながったパドルが回ります。</li>
     <li>球は外側へ引っぱられます。</li>
     <li>ブロックは一定時間で増え、赤い線に届くと残機が1つ減ります。</li>
@@ -339,7 +346,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v0.9.2';
+const VERSION = 'v1.0.0';
 const BEST_KEY = 'caprame-ringbreak-best';
 const REC_KEY = 'caprame-ringbreak-records';
 const REC_MAX = 10;
@@ -347,6 +354,13 @@ let records = [];
 try { records = JSON.parse(localStorage.getItem(REC_KEY) || '[]'); } catch (e) { records = []; }
 if (!Array.isArray(records)) records = [];
 const saveRecords = () => { try { localStorage.setItem(REC_KEY, JSON.stringify(records)); } catch (e) {} };
+// STAGEモードの記録(到達ステージ → スコアの順)
+const REC_KEY_STAGE = 'caprame-ringbreak-records-stage';
+let recordsStage = [];
+try { recordsStage = JSON.parse(localStorage.getItem(REC_KEY_STAGE) || '[]'); } catch (e) { recordsStage = []; }
+if (!Array.isArray(recordsStage)) recordsStage = [];
+const saveRecordsStage = () => { try { localStorage.setItem(REC_KEY_STAGE, JSON.stringify(recordsStage)); } catch (e) {} };
+const recCmp = m => m === 'stage' ? (a, b) => (b.stage || 0) - (a.stage || 0) || b.score - a.score : (a, b) => b.score - a.score;
 const SET_KEY = 'caprame-ringbreak-settings';
 const settings = { gear: 'std', se: true, tick: true, sens: 'gear' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); } catch (e) {}
@@ -541,7 +555,7 @@ function spawnRing() {
   for (const b of moved) (bySlot[b.ts] = bySlot[b.ts] || []).push(b);
   for (const s in bySlot) blocks.push(...splitIfLong(+s, bySlot[s]));
   // 中心から新しいリング
-  const hp = 1 + Math.floor(elapsed / 60) * CFG.HP_PER_MIN;
+  const hp = 1 + Math.floor(elapsed / 60) * CFG.HP_PER_MIN + (mode === 'stage' ? stage - 1 : 0);
   for (const b of newRing(-1, hp)) { b.ts = 0; blocks.push(b); }
 }
 // 最外周のリング(押し出し先の段で数える)
@@ -550,7 +564,9 @@ function outerRing() {
   for (const b of blocks) m = Math.max(m, b.ts);
   return blocks.filter(b => b.ts === m);
 }
-const ringInterval = () => Math.max(CFG.INTERVAL_MIN, CFG.RING_INTERVAL - CFG.INTERVAL_DEC * ringsSpawned);
+const ringInterval = () => mode === 'stage'
+  ? Math.max(CFG.INTERVAL_MIN * 0.85, (CFG.RING_INTERVAL - CFG.INTERVAL_DEC * ringsSpawned) * (1 - 0.1 * (stage - 1)))
+  : Math.max(CFG.INTERVAL_MIN, CFG.RING_INTERVAL - CFG.INTERVAL_DEC * ringsSpawned);
 
 // ===== 進行 =====
 function readyBall() {
@@ -559,6 +575,8 @@ function readyBall() {
   bursts = [];
   orbs = []; shots = []; capsules = [];
   omni = 0;
+  ebullets = []; warns = []; pulses = []; invuln = 0;
+  if (boss && boss.ten) for (const tn of boss.ten) { tn.mode = 0; tn.mt = 0; }
   balls = [{ x: 0, y: 0, vx: 0, vy: 0, trail: [], pierce: 0 }];
   stickBall();
 }
@@ -580,7 +598,9 @@ function launch() {
   state = 'play';
 }
 
-function startGame() {
+function startGame(m) {
+  if (typeof m === 'string') mode = m;
+  resetStageVars();
   audioInit();
   score = 0; lives = CFG.LIVES; elapsed = 0; blocksBroken = 0; capsTaken = 0;
   level = 1; xp = 0; xpNext = CFG.XP_FIRST;
@@ -591,6 +611,7 @@ function startGame() {
   for (let s = 0; s < CFG.START_RINGS; s++) blocks.push(...newRing(s, 1));
   show(null);
   readyBall();
+  if (mode === 'stage') showBanner('STAGE 1', '', 1.6);
 }
 
 // ===== 経験値とレベル =====
@@ -628,6 +649,7 @@ function pickEquip(k) {
   show(null);
   if (xp >= xpNext) { state = 'play'; levelUp(); return; }
   resumeReady();
+  checkBoss();
 }
 // ボールをすべてパドルの上に戻して止めた状態から再開(粒とカプセルは残す)
 function resumeReady() {
@@ -692,6 +714,9 @@ function updateShots(dt) {
     s.x += s.vx * dt; s.y += s.vy * dt;
     const r = Math.hypot(s.x, s.y);
     if (r < CFG.CORE_R) { shots.splice(i, 1); continue; }
+    // 砲台の弾は敵の弾を消す
+    const eb = ebullets.findIndex(e => Math.hypot(e.x - s.x, e.y - s.y) < 8);
+    if (eb >= 0) { ebullets.splice(eb, 1); shots.splice(i, 1); sparks(s.x, s.y, 4, '#ffd166', 60); continue; }
     for (const b of blocks) {
       const q = closestOnBlock(b, s.x, s.y);
       if (Math.hypot(s.x - q[0], s.y - q[1]) < 3) { damage(b, 1); shots.splice(i, 1); break; }
@@ -777,6 +802,7 @@ function updateCapsules(dt) {
 let bursts = []; // 時間差で壊すブロック [ブロック, 残り秒]
 function triggerBurst(type, angle) {
   sfx('burst');
+  if (phase === 'boss') { for (const e of ebullets) sparks(e.x, e.y, 3, '#ffd166', 60); ebullets = []; return; } // ボス戦では敵の弾を消す
   const targets = new Map();
   if (type === 'outer') {
     // 最外周を、拾った位置から左右へ順に
@@ -827,9 +853,9 @@ function stepBall(ball, h) {
   ball.x += ball.vx * h;
   ball.y += ball.vy * h;
 
-  // 中心の核(壊れない)
+  // 中心の核(壊れない。ボス戦中はない)
   const rc = Math.hypot(ball.x, ball.y);
-  if (rc < CFG.CORE_R + CFG.BALL_R) {
+  if (phase === 'rings' && rc < CFG.CORE_R + CFG.BALL_R) {
     const nx = ball.x / (rc || 1), ny = ball.y / (rc || 1);
     ball.x = nx * (CFG.CORE_R + CFG.BALL_R); ball.y = ny * (CFG.CORE_R + CFG.BALL_R);
     const vn = ball.vx * nx + ball.vy * ny;
@@ -864,6 +890,9 @@ function stepBall(ball, h) {
       damage(hit, 1);
     }
   }
+
+  // ボス
+  if (boss && phase === 'boss') { ball.bcd = Math.max(0, (ball.bcd || 0) - h); bossCollide(ball); if (state !== 'play') return true; }
 
   // パドル
   const r2 = Math.hypot(ball.x, ball.y);
@@ -917,7 +946,7 @@ function step(h) {
 
 // リングの押し出しとゲームオーバーの判定
 function updateRings(dt) {
-  if (state === 'play') {
+  if (state === 'play' && phase === 'rings') {
     ringTimer -= dt;
     if (ringTimer <= 0) { spawnRing(); ringTimer = ringInterval(); }
   }
@@ -959,32 +988,37 @@ function loadAd(id) {
 function gameOver(why) {
   state = 'over';
   captureBoard();
-  sfx('over');
-  const isBest = score > best;
+  sfx(mode === 'stage' && stageReached >= 5 ? 'lvup' : 'over');
+  let isBest = mode === 'endless' && score > best;
   if (isBest) { best = score; try { localStorage.setItem(BEST_KEY, best); } catch (e) {} }
   const d = new Date(), p2 = n => String(n).padStart(2, '0');
-  $('recVer').textContent = VERSION + ' ・ ' + d.getFullYear() + '/' + p2(d.getMonth() + 1) + '/' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
-  $('overWhy').textContent = why;
+  const stLabel = stageReached >= 5 ? 'ALL CLEAR' : 'STAGE ' + stageReached;
+  $('recVer').textContent = (mode === 'stage' ? stLabel : 'ENDLESS') + ' ・ ' + VERSION + ' ・ ' + d.getFullYear() + '/' + p2(d.getMonth() + 1) + '/' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  $('overWhy').textContent = mode !== 'stage' ? why : stageReached >= 5 ? '全ステージクリア！ クリアタイム ' + fmtTime(clearTime) : 'STAGE ' + stageReached + ' で' + why;
   $('rTime').textContent = fmtTime(elapsed);
   $('rLv').textContent = level;
   $('rScore').textContent = score;
-  $('rBest').hidden = !isBest;
-  $('rSub').textContent = '壊したブロック ' + blocksBroken + ' ・ 拾ったカプセル ' + capsTaken + ' ・ BEST ' + best;
+  $('rSub').textContent = '壊したブロック ' + blocksBroken + ' ・ 拾ったカプセル ' + capsTaken + (mode === 'stage' ? ' ・ 到達 ' + stLabel : ' ・ BEST ' + best);
   const eqs = EQ_KEYS.filter(k => eq[k]).map(k => EQUIP[k].short + ' ' + eq[k]);
   $('rEq').innerHTML = (eqs.length ? eqs : ['装備なし']).map(t => '<span>' + t + '</span>').join('');
   // 自分の記録ランキングに追加(スコアの高い順に上位10件)
   const rec = { score, time: Math.floor(elapsed), level, eq: { ...eq }, gear: settings.gear, date: d.getFullYear() + '/' + p2(d.getMonth() + 1) + '/' + p2(d.getDate()) };
-  records.push(rec);
-  records.sort((a, b) => b.score - a.score);
-  records = records.slice(0, REC_MAX);
-  saveRecords();
-  const rank = records.indexOf(rec) + 1;
+  if (mode === 'stage') { rec.stage = stageReached; if (stageReached >= 5) rec.clear = Math.floor(clearTime); }
+  const list = mode === 'stage' ? recordsStage : records;
+  list.push(rec);
+  list.sort(recCmp(mode));
+  list.splice(REC_MAX);
+  if (mode === 'stage') saveRecordsStage(); else saveRecords();
+  const rank = list.indexOf(rec) + 1;
+  if (mode === 'stage') isBest = rank === 1;
+  $('rBest').hidden = !isBest;
   $('rRank').innerHTML = rank ? '自分の記録で <b>' + rank + '位</b>' : '自分の記録ではランク外';
   // オンラインランキングに送る内容
-  lastRun = { score, time: Math.floor(elapsed), level, blocks: blocksBroken, caps: capsTaken, gear: settings.gear };
+  lastRun = { score, time: Math.floor(elapsed), level, blocks: blocksBroken, caps: capsTaken, gear: settings.gear, mode };
+  if (mode === 'stage') { lastRun.stage = stageReached; lastRun.clear_time = stageReached >= 5 ? Math.floor(clearTime) : null; }
   submitted = false;
   $('btnEntry').hidden = score <= 0;
-  shareInfo = { score, time: elapsed, level, blocks: blocksBroken, caps: capsTaken, eqs, stamp: $('recVer').textContent, name: null, rank: null };
+  shareInfo = { score, time: elapsed, level, blocks: blocksBroken, caps: capsTaken, eqs, stamp: $('recVer').textContent, name: null, rank: null, label: mode === 'stage' ? stLabel : null };
   makeShare();
   show('over');
   overHint();
@@ -1005,6 +1039,7 @@ function refreshSettings() {
   $('btnQuit').hidden = prevState === 'home';
 }
 function openSettings() {
+  if (state === 'cut') return;
   prevState = state;
   if (state === 'play' || state === 'ready') state = 'paused';
   refreshSettings();
@@ -1105,14 +1140,19 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys[e.key] = false; });
 
-$('btnStart').onclick = startGame;
+$('btnStage').onclick = () => startGame('stage');
+$('btnEndless').onclick = () => startGame('endless');
 
 // ===== 記録の画面 =====
+let recMode = 'endless';
 function renderRecords() {
-  $('recEmpty').hidden = records.length > 0;
-  $('recList').innerHTML = records.map((r, i) => {
+  for (const b of document.querySelectorAll('[data-recm]')) b.classList.toggle('sel', b.dataset.recm === recMode);
+  const list = recMode === 'stage' ? recordsStage : records;
+  $('recEmpty').hidden = list.length > 0;
+  $('recList').innerHTML = list.map((r, i) => {
     const eqs = r.eq ? EQ_KEYS.filter(k => r.eq[k]).map(k => EQUIP[k].short + r.eq[k]).join(' ') : '';
-    const meta = [r.date, r.time != null ? fmtTime(r.time) : null, r.level != null ? 'LV ' + r.level : null, r.gear ? (r.gear === 'big' ? '大きい舵輪' : '標準') : null, eqs].filter(Boolean).map(t => '<span>' + t + '</span>').join(' ・ ');
+    const st = recMode === 'stage' ? (r.stage >= 5 ? 'CLEAR ' + fmtTime(r.clear || r.time) : 'STAGE ' + r.stage) : null;
+    const meta = [st, r.date, r.time != null ? fmtTime(r.time) : null, r.level != null ? 'LV ' + r.level : null, r.gear ? (r.gear === 'big' ? '大きい舵輪' : '標準') : null, eqs].filter(Boolean).map(t => '<span>' + t + '</span>').join(' ・ ');
     return '<li' + (i === 0 ? ' class="top"' : '') + '><span class="no">' + (i + 1) + '</span><span class="sc">' + r.score + '</span><span class="meta">' + (meta || '以前のベストスコア') + '</span></li>';
   }).join('');
   setConfirm(false);
@@ -1120,13 +1160,17 @@ function renderRecords() {
 function setConfirm(on) {
   $('recBtns').hidden = on; $('recConfirm').hidden = !on; $('recConfirmTxt').hidden = !on;
 }
-$('btnRecs').onclick = () => { renderRecords(); show('recs'); };
+$('btnRecs').onclick = () => { recMode = mode; renderRecords(); show('recs'); };
+for (const b of document.querySelectorAll('[data-recm]')) b.onclick = () => { recMode = b.dataset.recm; renderRecords(); };
 $('btnRecBack').onclick = () => show('home');
-$('btnRecClear').onclick = () => { if (records.length) setConfirm(true); };
+$('btnRecClear').onclick = () => { if ((recMode === 'stage' ? recordsStage : records).length) setConfirm(true); };
 $('btnRecNo').onclick = () => setConfirm(false);
 $('btnRecYes').onclick = () => {
-  records = []; saveRecords();
-  best = 0; try { localStorage.removeItem(BEST_KEY); localStorage.removeItem('ringbreak_best'); } catch (e) {}
+  if (recMode === 'stage') { recordsStage.length = 0; saveRecordsStage(); }
+  else {
+    records.length = 0; saveRecords();
+    best = 0; try { localStorage.removeItem(BEST_KEY); localStorage.removeItem('ringbreak_best'); } catch (e) {}
+  }
   renderRecords();
 };
 
@@ -1145,12 +1189,12 @@ if (!/^[a-z0-9-]{8,40}$/.test(devId)) {
 let entryName = ['A', 'A', 'A'], entrySlot = 0, entryAcc = 0, entrySending = false;
 try { const n = localStorage.getItem(NAME_KEY); if (/^[A-Z]{3}$/.test(n)) entryName = n.split(''); } catch (e) {}
 let lastRun = null, submitted = false;
-let rankData = null, rankStatus = 'none', rankTab = 'day', rankMine = null;
+let rankData = {}, rankStatus = {}, rankTab = 'day', rankMine = null, rankMode = 'endless'; // データと状態はモードごと
 
-async function api(method, body) {
+async function api(method, body, m) {
   const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 8000);
   try {
-    const r = await fetch(API + '/scores', { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, signal: ctrl.signal, cache: 'no-store' });
+    const r = await fetch(API + '/scores' + (method === 'GET' ? '?mode=' + (m || 'endless') : ''), { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, signal: ctrl.signal, cache: 'no-store' });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const err = new Error(j.error || 'http'); err.code = j.error || 'http'; throw err; }
     return j;
@@ -1163,10 +1207,11 @@ function overHint() {
   el.textContent = '';
   if (!lastRun || lastRun.score <= 0) return;
   const run = lastRun;
-  api('GET').then(d => {
+  api('GET', null, run.mode).then(d => {
     if (state !== 'over' || submitted || lastRun !== run) return;
-    rankData = d; rankStatus = 'ok';
-    const t = p => { const r = d[p].entries.filter(e => e.score >= run.score).length + 1; return r <= RANK_TOP ? r + '位' : '圏外'; };
+    rankData[run.mode] = d; rankStatus[run.mode] = 'ok';
+    const better = e => run.mode === 'stage' ? e.stage > run.stage || (e.stage === run.stage && e.score >= run.score) : e.score >= run.score;
+    const t = p => { const r = d[p].entries.filter(better).length + 1; return r <= RANK_TOP ? r + '位' : '圏外'; };
     el.textContent = '登録すると DAY ' + t('day') + ' ・ WEEK ' + t('week');
   }).catch(() => {});
 }
@@ -1217,8 +1262,9 @@ async function sendEntry() {
     const d = await api('POST', { name, ...lastRun, ver: VERSION, dev: devId });
     submitted = true;
     try { localStorage.setItem(NAME_KEY, name); } catch (e) {}
-    rankData = d; rankStatus = 'ok';
-    rankMine = { id: d.id, rank: d.rank };
+    rankData[lastRun.mode] = d; rankStatus[lastRun.mode] = 'ok';
+    rankMine = { id: d.id, rank: d.rank, mode: lastRun.mode };
+    rankMode = lastRun.mode;
     if (shareInfo) { shareInfo.name = name; shareInfo.rank = d.rank; makeShare(); }
     $('btnEntry').hidden = true;
     $('rEntryHint').textContent = 'ランキングに登録しました';
@@ -1247,23 +1293,30 @@ $('btnEntryOk').onclick = sendEntry;
 const RANK_SPAN = { day: '今日 0:00から(日本時間)・毎日0:00にリセット', week: '今週 月曜 0:00から(日本時間)・毎週月曜にリセット' };
 function renderRank() {
   for (const b of document.querySelectorAll('[data-rp]')) b.classList.toggle('sel', b.dataset.rp === rankTab);
+  for (const b of document.querySelectorAll('[data-rmode]')) b.classList.toggle('sel', b.dataset.rmode === rankMode);
   $('rankSpan').textContent = RANK_SPAN[rankTab];
-  $('rankMine').hidden = !rankMine;
-  if (rankMine) $('rankMine').innerHTML = '今回の記録 DAY <b>' + rankMine.rank.day + '位</b> ・ WEEK <b>' + rankMine.rank.week + '位</b>';
-  const list = rankStatus === 'ok' && rankData ? rankData[rankTab].entries : [];
+  const mine = rankMine && rankMine.mode === rankMode;
+  $('rankMine').hidden = !mine;
+  if (mine) $('rankMine').innerHTML = '今回の記録 DAY <b>' + rankMine.rank.day + '位</b> ・ WEEK <b>' + rankMine.rank.week + '位</b>';
+  const st = rankStatus[rankMode];
+  const list = st === 'ok' && rankData[rankMode] ? rankData[rankMode][rankTab].entries : [];
+  const meta = e => rankMode === 'stage'
+    ? (e.stage >= 5 ? 'CLEAR ' + fmtTime(+(e.clear_time || e.time)) : 'STAGE ' + (+e.stage)) + ' ・ LV ' + (+e.level)
+    : fmtTime(+e.time) + ' ・ LV ' + (+e.level);
   $('rankList').innerHTML = list.map((e, i) =>
-    '<li' + (rankMine && e.id === rankMine.id ? ' class="me"' : '') + '><span class="no">' + (i + 1) + '</span><span class="nm">' + String(e.name).replace(/[^A-Z]/g, '') + '</span><span class="sc">' + (+e.score) + '</span><span class="meta">' + fmtTime(+e.time) + ' ・ LV ' + (+e.level) + '</span></li>'
+    '<li' + (mine && e.id === rankMine.id ? ' class="me"' : '') + '><span class="no">' + (i + 1) + '</span><span class="nm">' + String(e.name).replace(/[^A-Z]/g, '') + '</span><span class="sc">' + (+e.score) + '</span><span class="meta">' + meta(e) + '</span></li>'
   ).join('');
-  const msg = rankStatus === 'loading' ? '読み込み中…' : rankStatus === 'error' ? 'ランキングを読み込めませんでした' : rankStatus === 'ok' && !list.length ? 'まだ記録がありません' : '';
+  const msg = st === 'loading' ? '読み込み中…' : st === 'error' ? 'ランキングを読み込めませんでした' : st === 'ok' && !list.length ? 'まだ記録がありません' : '';
   $('rankMsg').textContent = msg;
   $('rankMsg').hidden = !msg;
 }
 function loadRank() {
-  rankStatus = 'loading'; renderRank();
-  api('GET').then(d => { rankData = d; rankStatus = 'ok'; }).catch(() => { rankStatus = 'error'; }).finally(renderRank);
+  const m = rankMode;
+  rankStatus[m] = 'loading'; renderRank();
+  api('GET', null, m).then(d => { rankData[m] = d; rankStatus[m] = 'ok'; }).catch(() => { rankStatus[m] = 'error'; }).finally(renderRank);
 }
 function openRank(from) {
-  if (from === 'home') rankMine = null;
+  if (from === 'home') { rankMine = null; rankMode = mode; }
   $('rankBtnsHome').hidden = from !== 'home';
   $('rankBtnsOver').hidden = from === 'home';
   $('btnRankShare').hidden = from === 'home';
@@ -1271,10 +1324,11 @@ function openRank(from) {
   if (from === 'home') loadRank(); else renderRank();
 }
 for (const b of document.querySelectorAll('[data-rp]')) b.onclick = () => { rankTab = b.dataset.rp; renderRank(); };
+for (const b of document.querySelectorAll('[data-rmode]')) b.onclick = () => { rankMode = b.dataset.rmode; if (rankStatus[rankMode] === 'ok') renderRank(); else loadRank(); };
 $('btnRank').onclick = () => openRank('home');
 $('btnRankBack').onclick = () => show('home');
 $('btnRankReload').onclick = loadRank;
-$('btnRankRetry').onclick = startGame;
+$('btnRankRetry').onclick = () => startGame(mode);
 $('btnRankHome').onclick = () => { state = 'home'; show('home'); };
 
 // ===== 記録の共有(SNS用の画像 1080×1350) =====
@@ -1327,8 +1381,11 @@ function drawShare() {
     g.textAlign = 'left';
   }
   // 時間・レベル・ブロック・カプセル
-  g.fillStyle = '#ece8e1'; g.font = F(700, 38);
-  g.fillText('TIME ' + fmtTime(s.time) + '   LV ' + s.level + '   ブロック ' + s.blocks + '   カプセル ' + s.caps, 76, 1196);
+  g.fillStyle = '#ece8e1';
+  const stats = (s.label ? s.label + '   ' : '') + 'TIME ' + fmtTime(s.time) + '   LV ' + s.level + '   ブロック ' + s.blocks + '   カプセル ' + s.caps;
+  let fs = 38; g.font = F(700, fs);
+  while (fs > 24 && g.measureText(stats).width > 928) { fs -= 2; g.font = F(700, fs); }
+  g.fillText(stats, 76, 1196);
   // 装備
   g.font = F(700, 28);
   let x = 76;
@@ -1415,9 +1472,490 @@ function renderHow() {
 $('btnHow').onclick = () => { howPage = 0; buildHowCaps(); renderHow(); show('how'); };
 $('btnHowL').onclick = () => { if (howPage === 0) show('home'); else { howPage = 0; renderHow(); } };
 $('btnHowR').onclick = () => { if (howPage === 1) show('home'); else { howPage = 1; renderHow(); } };
-$('btnRetry').onclick = startGame;
+$('btnRetry').onclick = () => startGame(mode);
 $('btnHome').onclick = () => { state = 'home'; show('home'); };
 show('home');
+
+// ===== STAGEモード(ステージ進行とボス戦) =====
+const KRAKEN_HEAD = {"w": 68, "h": 63, "eyeX": -0.07, "eyeY": 9.55, "data": "data:image/png;base64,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"};
+const krakenImg = new Image();
+krakenImg.src = KRAKEN_HEAD.data;
+const STAGE_BG = [['#1d2030', '#101219'], ['#14262b', '#0b1518'], ['#241b33', '#110c1a'], ['#2e1719', '#160a0b']];
+const BOSS_NAME = { emp: 'パルスコア', block: 'モノリス', cores: 'トライコア', kraken: 'クラーケン' };
+const KR = { W: 108, HR: 40 }; // クラーケン(中央): 頭を描く幅、頭の当たり判定の半径
+const TEN_N = 7, TEN_L = 12, TEN_R = 4, GRIP_T = 3; // 触手: 節の数・長さ・太さ、リングをつかんでいる秒数
+const EB_R = 4;
+let mode = 'endless', stage = 1, stageReached = 1, phase = 'rings', boss = null, midOrder = [];
+let ebullets = [], warns = [], pulses = [], fx = [], invuln = 0, cut = null, banner = null, shake = 0, gearOpen = 0, clearTime = 0;
+let paddleSafe = Math.PI / 2; // 触手がリングをつかんでいる場所を、印のついたパドルは通れない
+
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function resetStageVars() {
+  stage = 1; stageReached = 1; phase = 'rings'; boss = null; clearTime = 0;
+  ebullets = []; warns = []; pulses = []; fx = []; invuln = 0; cut = null; banner = null; shake = 0; gearOpen = 0;
+  midOrder = shuffle(['emp', 'block', 'cores']); // 中ボスの順番はランダム
+}
+function showBanner(text, sub, t) { banner = { text, sub: sub || '', t: t || 1.6, max: t || 1.6 }; }
+function sparks(x, y, n, col, sp) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * TAU, v = (sp || 80) * (0.4 + Math.random());
+    fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.4 + Math.random() * 0.4, col });
+  }
+}
+const easeOut = p => 1 - Math.pow(1 - p, 3);
+
+// レベルがしきい値(5・10・15・20)に届いたらボス戦へ
+function checkBoss() {
+  if (mode !== 'stage' || phase !== 'rings' || state !== 'ready') return;
+  if (level >= stage * 5) startBossIntro();
+}
+function startBossIntro() {
+  phase = 'boss';
+  lives = Math.max(lives, 3); // ボス戦の始めに残機を最低3まで回復
+  const type = stage < 4 ? midOrder[stage - 1] : 'kraken';
+  sfx('burst');
+  for (const b of blocks) b.flash = 0.5;
+  orbs = []; capsules = []; shots = []; bursts = []; ebullets = []; warns = []; pulses = [];
+  omni = 0;
+  balls = [{ x: 0, y: 0, vx: 0, vy: 0, trail: [], pierce: 0 }];
+  stickBall();
+  cut = { kind: 'in', t: 0, type, broke: false, end: type === 'kraken' ? 3.4 : 1.8 };
+  state = 'cut';
+  shake = 0.3;
+}
+function makeBoss(type) {
+  const k = 1 + 0.5 * (stage - 1), kf = 1 + 0.25 * (stage - 1); // 出たステージで強くなる(体力・速さ)
+  const b = { type, k, kf, t: 0, ft: 0, flash: 0, appear: 0, atk: 1.5, cyc: 0, rot: 0 };
+  if (type === 'emp') b.hp = b.max = 4 + stage; // コアに当てた回数で倒れる(ステージ1は5回)
+  else if (type === 'block') { b.hp = b.max = Math.round(32 * k); b.nextDebris = 5 / 6; }
+  else if (type === 'cores') {
+    const h = Math.round(9 * k);
+    b.cores = [0, 1, 2].map(() => ({ hp: h, x: 0, y: 0 }));
+    b.hp = b.max = h * 3;
+  } else {
+    b.hp = b.max = 100; b.y = -420;
+    b.ten = [0, 1, 2, 3, 4, 5].map(i => ({ i, mode: 0, mt: 0, ext: 0, pts: [] }));
+  }
+  return b;
+}
+const krEye = () => [KRAKEN_HEAD.eyeX * KR.W / KRAKEN_HEAD.w, boss.y + KRAKEN_HEAD.eyeY * KR.W / KRAKEN_HEAD.w];
+const krGrips = () => boss && boss.type === 'kraken' && phase === 'boss' ? boss.ten.filter(t => t.mode === 2) : [];
+// 印のついたパドルが、つかまれている場所に重ならないようにする(重なる手前で止める)
+function constrainPaddle() {
+  const gs = krGrips();
+  if (!gs.length) { paddleSafe = paddleA; return; }
+  const half = arcNow() + 0.05;
+  const blocked = p => gs.some(g => Math.abs(wrap(p - g.gripA)) < half);
+  const d = wrap(paddleA - paddleSafe), n = Math.max(1, Math.ceil(Math.abs(d) / 0.02));
+  let p = paddleSafe;
+  for (let i = 1; i <= n; i++) {
+    const q = wrap(paddleSafe + d * i / n);
+    if (blocked(q)) { paddleA = p; wheelVel = 0; break; }
+    p = q;
+  }
+  paddleSafe = paddleA;
+}
+function bossCenter() {
+  if (!boss) return [0, 0];
+  return boss.type === 'kraken' ? [0, boss.y] : [0, 0];
+}
+
+// 見た目の動き(回転・触手)。発射前やカットシーン中も動かす
+function updateBossAnim(dt) {
+  const b = boss;
+  b.t += dt;
+  if (b.flash > 0) b.flash -= dt;
+  if (b.type === 'emp') b.rot += 1.1 * b.kf * dt;
+  else if (b.type === 'block') b.rot += 0.45 * b.kf * dt;
+  else if (b.type === 'cores') {
+    const dead = b.cores.filter(c => c.hp <= 0).length;
+    b.rot += 0.7 * b.kf * (1 + 0.7 * dead) * dt;
+    b.cores.forEach((c, i) => { const a = b.rot + i * TAU / 3; c.x = Math.cos(a) * 48; c.y = Math.sin(a) * 48; });
+  } else {
+    b.rot += (b.hp < b.max * 0.5 ? 0.7 : 0.35) * dt; // 体力が半分を切ると速く回る
+    for (const tn of b.ten) {
+      if (tn.mode > 0) {
+        tn.mt += dt;
+        if (tn.mode === 1 && tn.mt >= 0.28) { tn.mode = 2; tn.mt = 0; slamHit(tn); }
+        else if (tn.mode === 2 && tn.mt >= GRIP_T) { tn.mode = 3; tn.mt = 0; }
+        else if (tn.mode === 3 && tn.mt >= 0.45) { tn.mode = 0; tn.mt = 0; }
+      }
+      tn.ext = tn.mode === 1 ? tn.mt / 0.28 : tn.mode === 2 ? 1 : tn.mode === 3 ? 1 - tn.mt / 0.45 : 0;
+      const a = b.rot + tn.i * TAU / 6;
+      const ax = Math.cos(a) * KR.HR * 0.85, ay = b.y + Math.sin(a) * KR.HR * 0.85;
+      const pts = [[ax, ay]];
+      let x = ax, y = ay;
+      for (let j = 0; j < TEN_N; j++) {
+        const dir = a + 0.1 * j + 0.18 * Math.sin(b.t * 1.7 + j * 0.6 + tn.i);
+        x += Math.cos(dir) * TEN_L; y += Math.sin(dir) * TEN_L;
+        pts.push([x, y]);
+      }
+      if (tn.ext > 0) {
+        const e = easeOut(clamp(tn.ext, 0, 1));
+        for (let j = 1; j <= TEN_N; j++) {
+          const sx = ax + (tn.tx - ax) * j / TEN_N, sy = ay + (tn.ty - ay) * j / TEN_N;
+          pts[j][0] += (sx - pts[j][0]) * e; pts[j][1] += (sy - pts[j][1]) * e;
+        }
+      }
+      tn.pts = pts;
+    }
+  }
+}
+
+// ===== ボスの攻撃(予告してから撃つ) =====
+function aimed(ox, oy, n, spread, spd) {
+  const tx = Math.cos(paddleA) * CFG.PADDLE_R, ty = Math.sin(paddleA) * CFG.PADDLE_R;
+  const base = Math.atan2(ty - oy, tx - ox);
+  for (let i = 0; i < n; i++) {
+    const a = base + (i - (n - 1) / 2) * spread;
+    warns.push({ kind: 'line', ox, oy, a, t: 0.7, max: 0.7, fire: () => ebullets.push({ x: ox + Math.cos(a) * 16, y: oy + Math.sin(a) * 16, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd }) });
+  }
+}
+function pulseAttack() {
+  const c = paddleA, half = TAU * 0.1; // 当たる範囲は全周の2割。残りは安全
+  warns.push({ kind: 'pulse', c, half, t: 1.2, max: 1.2, fire: () => { pulses.push({ r: 30, c, half, checked: false }); sfx('ring'); } });
+}
+function slamAttack() {
+  // 触手を伸ばしてリングをつかむ。予告の赤い帯 → つかんだ瞬間にパドルがいれば被弾 → 数秒間その場所を通れない
+  const a = paddleA;
+  let pick = null, bd = 9;
+  for (const tn of boss.ten) { if (tn.mode) continue; const d = Math.abs(wrap(boss.rot + tn.i * TAU / 6 - a)); if (d < bd) { bd = d; pick = tn; } }
+  if (!pick) return;
+  pick.mode = -1; // 予告中
+  warns.push({ kind: 'arc', a, half: 0.3, t: 1.0, max: 1.0, fire: () => {
+    if (!boss) return;
+    pick.mode = 1; pick.mt = 0; pick.gripA = a; pick.hitA = a;
+    pick.tx = Math.cos(a) * (CFG.PADDLE_R + 6); pick.ty = Math.sin(a) * (CFG.PADDLE_R + 6);
+  } });
+}
+function slamHit(tn) {
+  shake = 0.2; sfx('ring');
+  sparks(tn.tx, tn.ty, 8, '#ff7a45', 90);
+  if (Math.abs(wrap(paddleA - tn.hitA)) < 0.3 + arcNow() * 0.5) {
+    playerHit();
+    // つかまれた場所からパドルを押し出す
+    const side = wrap(paddleA - tn.gripA) >= 0 ? 1 : -1;
+    paddleA = wrap(tn.gripA + side * (arcNow() + 0.06)); paddleSafe = paddleA; wheelVel = 0;
+  }
+}
+function bossAttack(b) {
+  if (b.type === 'emp') { if (b.cyc % 3 === 2) pulseAttack(); else aimed(0, 0, b.kf > 1.3 ? 2 : 1, 0.22, 150 * b.kf); }
+  else if (b.type === 'block') aimed(0, 0, 1, 0, 150 * b.kf);
+  else if (b.type === 'cores') { const alive = b.cores.filter(c => c.hp > 0); const c = alive[Math.floor(Math.random() * alive.length)]; if (c) aimed(c.x, c.y, 1, 0, 150 * b.kf); }
+  else {
+    const low = b.hp < b.max * 0.6;
+    if (b.cyc % 2 === 0) aimed(0, b.y, low ? 3 : 1, 0.2, 170);
+    else { slamAttack(); if (b.hp < b.max * 0.35) aimed(0, b.y, 1, 0, 170); }
+  }
+}
+function attackInterval(b) {
+  if (b.type === 'emp') return 2.6 / b.kf;
+  if (b.type === 'block') return 3.0 / b.kf;
+  if (b.type === 'cores') return 2.4 / b.kf;
+  return b.hp < b.max * 0.5 ? 1.7 : 2.3;
+}
+function updateBossFight(dt) {
+  const b = boss;
+  b.ft += dt;
+  b.atk -= dt;
+  if (b.atk <= 0) { bossAttack(b); b.cyc++; b.atk = attackInterval(b); }
+  for (let i = warns.length - 1; i >= 0; i--) {
+    const w = warns[i];
+    w.t -= dt;
+    if (w.t <= 0) { warns.splice(i, 1); w.fire(); }
+  }
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    const p = pulses[i];
+    p.r += 340 * dt;
+    if (!p.checked && p.r >= CFG.PADDLE_R) {
+      p.checked = true;
+      // 印のついたパドルが当たる範囲に半分以上入っていたら被弾
+      if (Math.abs(wrap(paddleA - p.c)) < p.half + arcNow() * 0.5) playerHit();
+      if (state !== 'play') return;
+    }
+    if (p.r > CFG.R + 30) pulses.splice(i, 1);
+  }
+  const inner = CFG.PADDLE_R - CFG.PADDLE_W / 2 - EB_R, outer = CFG.PADDLE_R + CFG.PADDLE_W / 2 + EB_R;
+  for (let i = ebullets.length - 1; i >= 0; i--) {
+    const e = ebullets[i];
+    e.x += e.vx * dt; e.y += e.vy * dt;
+    const r = Math.hypot(e.x, e.y);
+    if (r >= inner && r <= outer) {
+      const phi = Math.atan2(e.y, e.x);
+      if (paddleAngles().some(p => Math.abs(wrap(phi - p)) <= arcNow() + EB_R / CFG.PADDLE_R)) {
+        ebullets.splice(i, 1);
+        sparks(e.x, e.y, 6, '#ff4d4d', 80);
+        playerHit();
+        if (state !== 'play') return;
+        continue;
+      }
+    }
+    if (r > CFG.R + 14) ebullets.splice(i, 1);
+  }
+}
+function playerHit() {
+  if (invuln > 0 || state !== 'play') return;
+  if (barrier) { barrier = false; barrierFlash = 0.4; sfx('barrier'); invuln = 0.8; return; } // バリアは敵の攻撃も1回防ぐ
+  lives--; missFlash = 0.35; shake = 0.25; sfx('miss'); invuln = 1.5;
+  if (lives <= 0) gameOver('ボスの攻撃を受けました');
+}
+
+// ===== 白い球とボスの当たり判定 =====
+function bounceCircle(ball, x, y, r) {
+  const dx = ball.x - x, dy = ball.y - y, d = Math.hypot(dx, dy);
+  if (d >= r + CFG.BALL_R || d < 1e-6) return false;
+  const nx = dx / d, ny = dy / d;
+  ball.x = x + nx * (r + CFG.BALL_R); ball.y = y + ny * (r + CFG.BALL_R);
+  const vn = ball.vx * nx + ball.vy * ny;
+  if (vn < 0) { ball.vx -= 2 * vn * nx; ball.vy -= 2 * vn * ny; }
+  return true;
+}
+function bossDamage(ball, x, y, core) {
+  if (ball.bcd > 0) return;
+  ball.bcd = 0.12;
+  const b = boss;
+  let d = 1 + 0.5 * eq.blast;
+  if (ball.pierce > 0) { d += 1; ball.pierce--; }
+  if (b.type === 'emp') d = 1;
+  b.flash = 0.1; score += 5; sfx('hit');
+  sparks(x, y, 6, '#ffd166', 90);
+  if (core) {
+    core.hp -= d;
+    if (core.hp <= 0) { sfx('brk'); sparks(core.x, core.y, 16, '#f72585', 120); }
+    b.hp = b.cores.reduce((s, c) => s + Math.max(0, c.hp), 0);
+  } else b.hp -= d;
+  if (b.type === 'block') {
+    // 削るたびに小さいブロックが飛び散る(当たると残機が減る)
+    while (b.hp > 0 && b.hp / b.max <= b.nextDebris) {
+      b.nextDebris -= 1 / 6;
+      const away = paddleA + Math.PI + (Math.random() - 0.5) * 1.2; // 1つは必ずパドルから離れた方向
+      const other = paddleA + (Math.random() < 0.5 ? -1 : 1) * (0.8 + Math.random() * 1.6);
+      for (const a of [away, other]) warns.push({ kind: 'line', ox: 0, oy: 0, a, t: 0.8, max: 0.8, fire: () => ebullets.push({ x: Math.cos(a) * 34, y: Math.sin(a) * 34, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, sq: true }) });
+    }
+  }
+  if (b.hp <= 0) bossDown();
+}
+function bossCollide(ball) {
+  const b = boss;
+  if (!b || b.hp <= 0 || b.appear < 1) return;
+  if (b.type === 'emp') {
+    const d = Math.hypot(ball.x, ball.y), SR = 34;
+    if (Math.abs(d - SR) < 4 + CFG.BALL_R && d > 1e-6) {
+      const phi = Math.atan2(ball.y, ball.x);
+      for (let i = 0; i < 3; i++) {
+        if (Math.abs(wrap(phi - (b.rot + i * TAU / 3))) < 0.62) {
+          const nx = ball.x / d, ny = ball.y / d, out = d >= SR, rr = out ? SR + 4 + CFG.BALL_R : SR - 4 - CFG.BALL_R;
+          ball.x = nx * rr; ball.y = ny * rr;
+          const vn = ball.vx * nx + ball.vy * ny;
+          if ((out && vn < 0) || (!out && vn > 0)) { ball.vx -= 2 * vn * nx; ball.vy -= 2 * vn * ny; }
+          b.shield = 0.1;
+          return;
+        }
+      }
+    }
+    if (bounceCircle(ball, 0, 0, 18)) bossDamage(ball, ball.x, ball.y);
+  } else if (b.type === 'block') {
+    const H = 28, c = Math.cos(-b.rot), s = Math.sin(-b.rot);
+    const lx = ball.x * c - ball.y * s, ly = ball.x * s + ball.y * c;
+    const qx = clamp(lx, -H, H), qy = clamp(ly, -H, H);
+    let dx = lx - qx, dy = ly - qy, d = Math.hypot(dx, dy);
+    if (d >= CFG.BALL_R) return;
+    if (d < 1e-6) { if (Math.abs(lx) > Math.abs(ly)) { dx = Math.sign(lx) || 1; dy = 0; } else { dx = 0; dy = Math.sign(ly) || 1; } d = 1; }
+    const nlx = dx / d, nly = dy / d;
+    const px = qx + nlx * CFG.BALL_R, py = qy + nly * CFG.BALL_R;
+    const c2 = Math.cos(b.rot), s2 = Math.sin(b.rot);
+    ball.x = px * c2 - py * s2; ball.y = px * s2 + py * c2;
+    const nx = nlx * c2 - nly * s2, ny = nlx * s2 + nly * c2;
+    const vn = ball.vx * nx + ball.vy * ny;
+    if (vn < 0) { ball.vx -= 2 * vn * nx; ball.vy -= 2 * vn * ny; }
+    bossDamage(ball, ball.x, ball.y);
+  } else if (b.type === 'cores') {
+    for (const c of b.cores) if (c.hp > 0 && bounceCircle(ball, c.x, c.y, 12)) { bossDamage(ball, c.x, c.y, c); return; }
+  } else {
+    for (const tn of b.ten) for (let j = 1; j < tn.pts.length; j++) if (bounceCircle(ball, tn.pts[j][0], tn.pts[j][1], TEN_R)) return;
+    if (bounceCircle(ball, 0, b.y, KR.HR)) bossDamage(ball, ball.x, ball.y); // 頭のどこに当たってもダメージ
+  }
+}
+function bossDown() {
+  const b = boss;
+  if (cut) return;
+  const bonus = 1000 * stage + Math.max(0, Math.round(((b.type === 'kraken' ? 100 : 60) - b.ft) * 20));
+  score += bonus;
+  lives = Math.min(lives + 2, CFG.MAX_LIVES); // ボスを倒したら残機+2
+  ebullets = []; warns = []; pulses = [];
+  sfx('burst'); sfx('lvup'); shake = 0.5;
+  const [x, y] = bossCenter();
+  sparks(x, y, 36, '#ffd166', 170);
+  showBanner('BOSS DOWN', '+' + bonus + ' ・ 残機+2', 1.8);
+  state = 'cut';
+  cut = { kind: 'down', t: 0, end: b.type === 'kraken' ? 2.6 : 1.4 };
+}
+function nextStage() {
+  boss = null; phase = 'rings';
+  if (stage >= 4) { stageReached = 5; clearTime = elapsed; gameOver('全ステージクリア'); return; }
+  stage++; stageReached = stage;
+  blocks = [];
+  for (let s = 0; s < CFG.START_RINGS; s++) blocks.push(...newRing(s, stage));
+  ringTimer = ringInterval();
+  readyBall();
+  showBanner('STAGE ' + stage, '', 1.6);
+}
+function updateCut(dt) {
+  cut.t += dt;
+  const t = cut.t;
+  if (cut.kind === 'in') {
+    if (!cut.broke && t >= 0.45) {
+      cut.broke = true;
+      score += blocks.length * 10; blocksBroken += blocks.length;
+      for (const b of blocks) { const [r0, r1] = blockR(b), rm = Math.max((r0 + r1) / 2, 2); sparks(Math.cos(b.a) * rm, Math.sin(b.a) * rm, 2, blockColor(b), 60); }
+      blocks = [];
+      boss = makeBoss(cut.type);
+      if (cut.type !== 'kraken') sfx('ring');
+    }
+    if (boss) {
+      if (cut.type === 'kraken') {
+        // リングのギアの上側が開き、上から降りてくる
+        gearOpen = clamp((t - 0.6) / 0.6, 0, 1) - clamp((t - 2.8) / 0.5, 0, 1); // 上が開いて、降りきったら閉じる
+        const p = clamp((t - 1.15) / 1.5, 0, 1);
+        boss.y = -420 + 420 * easeOut(p);
+        if (t > 2.6 && !cut.land) { cut.land = true; shake = 0.35; sfx('ring'); }
+      } else boss.appear = clamp((t - 0.5) / 0.9, 0, 1);
+    }
+    if (t >= cut.end) {
+      cut = null; boss.appear = 1; state = 'ready'; gearOpen = 0; paddleSafe = paddleA;
+      showBanner(BOSS_NAME[boss.type], stage < 4 ? 'STAGE ' + stage + ' BOSS' : 'FINAL BOSS', 1.8);
+    }
+  } else {
+    if (boss.type === 'kraken') {
+      gearOpen = clamp((t - 0.4) / 0.4, 0, 1) - clamp((t - 2.1) / 0.4, 0, 1);
+      if (t > 0.7) boss.y -= dt * 300; // チェーンで巻き上げられて退場
+    } else boss.appear = 1 - clamp(t / 0.8, 0, 1);
+    if (Math.random() < dt * 14) { const [x, y] = bossCenter(); sparks(x + (Math.random() - 0.5) * 60, y + (Math.random() - 0.5) * 60, 4, '#ff7a45', 100); }
+    if (t >= cut.end) { cut = null; gearOpen = 0; nextStage(); }
+  }
+}
+
+// ===== ボスの描画(フィールドの座標で描く) =====
+function drawBoss(now) {
+  const b = boss;
+  if (!b) return;
+  ctx.save();
+  if (b.type !== 'kraken') { const s = b.appear; ctx.scale(s, s); ctx.globalAlpha = Math.min(1, s * 1.5); }
+  const hit = b.flash > 0;
+  if (b.type === 'emp') {
+    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 20);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, hit ? '#ffffff' : '#4cc9f0'); g.addColorStop(1, '#1b6f8a');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 18, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(76,201,240,' + (0.25 + 0.2 * Math.sin(now / 120)) + ')'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 24 + 2 * Math.sin(now / 90), 0, TAU); ctx.stroke();
+    ctx.lineWidth = 8; ctx.lineCap = 'butt';
+    ctx.strokeStyle = b.shield > 0 ? '#ffffff' : '#8a7dff';
+    for (let i = 0; i < 3; i++) { const c = b.rot + i * TAU / 3; ctx.beginPath(); ctx.arc(0, 0, 34, c - 0.62, c + 0.62); ctx.stroke(); }
+    if (b.shield > 0) b.shield -= 1 / 60;
+  } else if (b.type === 'block') {
+    ctx.save(); ctx.rotate(b.rot);
+    ctx.fillStyle = hit ? '#ffffff' : '#262b37'; ctx.fillRect(-28, -28, 56, 56);
+    ctx.strokeStyle = '#ff7a45'; ctx.lineWidth = 3; ctx.strokeRect(-28, -28, 56, 56);
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1; ctx.strokeRect(-20, -20, 40, 40);
+    ctx.restore();
+    ctx.fillStyle = '#ece8e1'; ctx.font = '700 20px "Chakra Petch", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(Math.max(0, Math.ceil(b.hp)), 0, 1);
+  } else if (b.type === 'cores') {
+    const alive = b.cores.filter(c => c.hp > 0);
+    ctx.strokeStyle = 'rgba(76,201,240,0.5)'; ctx.lineWidth = 2;
+    ctx.beginPath(); alive.forEach((c, i) => i ? ctx.lineTo(c.x, c.y) : ctx.moveTo(c.x, c.y)); if (alive.length > 2) ctx.closePath(); ctx.stroke();
+    for (const c of alive) {
+      ctx.fillStyle = hit ? '#ffffff' : '#f72585'; ctx.beginPath(); ctx.arc(c.x, c.y, 12, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffd6e6'; ctx.beginPath(); ctx.arc(c.x, c.y, 4, 0, TAU); ctx.fill();
+    }
+  } else {
+    // チェーン(降りてくる時と退場の時)
+    if (cut) {
+      ctx.strokeStyle = '#6b7386'; ctx.lineWidth = 3; ctx.setLineDash([5, 3]);
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 18, b.y - 40); ctx.lineTo(s * 18, b.y - 500); ctx.stroke(); }
+      ctx.setLineDash([]);
+    }
+    // 触手(関節でつながった金属の節)
+    for (const tn of b.ten) {
+      const p = tn.pts;
+      if (!p.length) continue;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#0c0c10'; ctx.lineWidth = TEN_R * 2 + 2.5;
+      ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke();
+      ctx.strokeStyle = tn.mode === -1 ? '#7a3a2a' : '#3c414a'; ctx.lineWidth = TEN_R * 2;
+      ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke();
+      for (let j = 1; j < p.length; j++) {
+        ctx.fillStyle = '#6b7180'; ctx.beginPath(); ctx.arc(p[j][0], p[j][1], 2.4, 0, TAU); ctx.fill();
+        if (j % 2 === 0) { ctx.fillStyle = '#ff7a45'; ctx.fillRect(p[j][0] - 1, p[j][1] - 1, 2, 2); }
+      }
+    }
+    for (const tn of b.ten) if (tn.mode === 2) {
+      ctx.fillStyle = '#ff7a45'; ctx.beginPath(); ctx.arc(tn.tx, tn.ty, 5, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,122,69,0.5)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(0, 0, CFG.PADDLE_R, tn.gripA - 0.05, tn.gripA + 0.05); ctx.stroke();
+    }
+    // 頭(ドット絵)
+    const w = KR.W, h = KR.W * KRAKEN_HEAD.h / KRAKEN_HEAD.w;
+    ctx.imageSmoothingEnabled = false;
+    if (krakenImg.complete) ctx.drawImage(krakenImg, -w / 2, b.y - h / 2, w, h);
+    ctx.imageSmoothingEnabled = true;
+    const [ex, ey] = krEye();
+    const glow = ctx.createRadialGradient(ex, ey, 2, ex, ey, 22);
+    glow.addColorStop(0, hit ? 'rgba(255,255,255,0.9)' : 'rgba(120,240,255,' + (0.35 + 0.2 * Math.sin(now / 160)) + ')');
+    glow.addColorStop(1, 'rgba(76,201,240,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(ex, ey, 22, 0, TAU); ctx.fill();
+    if (b.hp < b.max * 0.33 && Math.random() < 0.15) sparks((Math.random() - 0.5) * 80, b.y + (Math.random() - 0.5) * 60, 1, '#ff7a45', 40);
+  }
+  ctx.restore();
+}
+function drawStageFx(now) {
+  // 攻撃の予告
+  for (const w of warns) {
+    const blink = 0.35 + 0.45 * Math.abs(Math.sin(now / 70));
+    if (w.kind === 'line') {
+      ctx.strokeStyle = 'rgba(255,77,77,' + blink + ')'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.moveTo(w.ox, w.oy); ctx.lineTo(w.ox + Math.cos(w.a) * 340, w.oy + Math.sin(w.a) * 340); ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (w.kind === 'arc') {
+      ctx.strokeStyle = 'rgba(255,77,77,' + blink + ')'; ctx.lineWidth = 16;
+      ctx.beginPath(); ctx.arc(0, 0, CFG.PADDLE_R, w.a - w.half, w.a + w.half); ctx.stroke();
+    } else if (w.kind === 'pulse') {
+      ctx.strokeStyle = 'rgba(255,77,77,' + blink + ')'; ctx.lineWidth = 16;
+      ctx.beginPath(); ctx.arc(0, 0, CFG.PADDLE_R, w.c - w.half, w.c + w.half); ctx.stroke();
+      ctx.strokeStyle = 'rgba(138,125,255,0.35)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(w.c - w.half) * CFG.PADDLE_R, Math.sin(w.c - w.half) * CFG.PADDLE_R); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(w.c + w.half) * CFG.PADDLE_R, Math.sin(w.c + w.half) * CFG.PADDLE_R); ctx.stroke();
+    }
+  }
+  // 電磁パルスの輪
+  for (const p of pulses) {
+    ctx.strokeStyle = 'rgba(138,125,255,0.85)'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(0, 0, p.r, p.c - p.half, p.c + p.half); ctx.stroke();
+  }
+  // 敵の弾
+  for (const e of ebullets) {
+    if (e.sq) { ctx.fillStyle = '#ff7a45'; ctx.fillRect(e.x - 4, e.y - 4, 8, 8); continue; }
+    ctx.fillStyle = '#ff4d4d'; ctx.beginPath(); ctx.arc(e.x, e.y, EB_R + 1, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#ffe0e0'; ctx.beginPath(); ctx.arc(e.x, e.y, 1.8, 0, TAU); ctx.fill();
+  }
+  // 火花
+  for (const f of fx) { ctx.globalAlpha = clamp(f.t / 0.4, 0, 1); ctx.fillStyle = f.col; ctx.fillRect(f.x - 1.5, f.y - 1.5, 3, 3); }
+  ctx.globalAlpha = 1;
+}
+function updateFx(dt) {
+  for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.96; f.vy *= 0.96; if (f.t <= 0) fx.splice(i, 1); }
+  if (banner) { banner.t -= dt; if (banner.t <= 0) banner = null; }
+  if (shake > 0) shake = Math.max(0, shake - dt);
+}
+function drawBanner() {
+  if (!banner) return;
+  const a = clamp(Math.min((banner.max - banner.t) / 0.25, banner.t / 0.4), 0, 1);
+  ctx.globalAlpha = a;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(8,9,12,0.55)'; ctx.fillRect(0, cy - 34, W, banner.sub ? 72 : 56);
+  ctx.fillStyle = '#ece8e1'; ctx.font = '700 32px "Chakra Petch", "Hiragino Sans", system-ui, sans-serif';
+  ctx.fillText(banner.text, cx, cy - 6);
+  if (banner.sub) { ctx.fillStyle = '#ff7a45'; ctx.font = '700 15px "Chakra Petch", system-ui, sans-serif'; ctx.fillText(banner.sub, cx, cy + 22); }
+  ctx.globalAlpha = 1;
+}
 
 // ===== 描画 =====
 function blockColor(b) { return COLORS[Math.min(b.hp - 1, COLORS.length - 1)]; }
@@ -1523,6 +2061,7 @@ function draw(now) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#0b0c10';
   ctx.fillRect(0, 0, W, H);
+  if (shake > 0) { const m = Math.min(shake, 0.4) * 14; ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m); }
 
   // ギア列(リング → 中継 → 舵輪の大ギア)
   const thR = paddleA;
@@ -1544,8 +2083,9 @@ function draw(now) {
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
   const g = ctx.createRadialGradient(0, 0, 10, 0, 0, CFG.R);
-  g.addColorStop(0, '#1d2030');
-  g.addColorStop(1, '#101219');
+  const bg = mode === 'stage' ? STAGE_BG[Math.min(stage, 4) - 1] : STAGE_BG[0]; // STAGEはステージごとに色を変える
+  g.addColorStop(0, bg[0]);
+  g.addColorStop(1, bg[1]);
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(0, 0, CFG.R, 0, TAU); ctx.fill();
   ctx.strokeStyle = missFlash > 0 ? 'rgba(255,80,80,' + (missFlash / 0.35) + ')' : '#323849';
@@ -1559,6 +2099,13 @@ function draw(now) {
     ctx.moveTo(Math.cos(a) * 100, Math.sin(a) * 100);
     ctx.lineTo(Math.cos(a) * 150, Math.sin(a) * 150);
     ctx.stroke();
+  }
+  // ラスボス: リングのギアの上側が開く
+  if (gearOpen > 0) {
+    const w = 60 * gearOpen, rOut = (Rg + th) / scale + 4, y0 = -Math.sqrt(CFG.R * CFG.R - w * w) + 30;
+    ctx.fillStyle = '#0b0c10'; ctx.fillRect(-w, -rOut - 40, w * 2, rOut + 40 + y0);
+    ctx.strokeStyle = '#ff7a45'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-w, y0); ctx.lineTo(-w, -rOut - 4); ctx.moveTo(w, y0); ctx.lineTo(w, -rOut - 4); ctx.stroke();
   }
 
   // 危険ライン(近づくほど濃く)
@@ -1584,8 +2131,8 @@ function draw(now) {
 
   // 中心の核(次のリングまでの時間を表示)
   ctx.fillStyle = '#2b2f3c';
-  ctx.beginPath(); ctx.arc(0, 0, CFG.CORE_R, 0, TAU); ctx.fill();
-  if (state !== 'home') {
+  if (phase === 'rings') { ctx.beginPath(); ctx.arc(0, 0, CFG.CORE_R, 0, TAU); ctx.fill(); }
+  if (state !== 'home' && phase === 'rings') {
     const t = 1 - clamp(ringTimer / ringInterval(), 0, 1);
     ctx.fillStyle = t > 0.85 ? '#ff4d4d' : '#ffd166';
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, CFG.CORE_R - 3, -Math.PI / 2, -Math.PI / 2 + TAU * t); ctx.closePath(); ctx.fill();
@@ -1605,15 +2152,20 @@ function draw(now) {
     ctx.beginPath(); ctx.arc(0, 0, CFG.BARRIER_R, 0, TAU); ctx.stroke();
   }
 
+  // ボスと攻撃
+  if (boss) drawBoss(now);
+  drawStageFx(now);
+
   // 砲台の弾
   ctx.fillStyle = '#ffd166';
   for (const s of shots) { ctx.beginPath(); ctx.arc(s.x, s.y, 3, 0, TAU); ctx.fill(); }
 
-  // パドル
+  // パドル(被弾直後の無敵の間は点滅)
   ctx.strokeStyle = '#ff7a45';
   ctx.lineWidth = CFG.PADDLE_W;
   ctx.lineCap = 'round';
   const arc = arcNow();
+  if (invuln > 0 && Math.floor(now / 80) % 2) ctx.globalAlpha = 0.3;
   if (omni > 0) {
     ctx.globalAlpha = omni < 2 ? 0.5 + 0.5 * Math.abs(Math.sin(now / 80)) : 1; // 残り2秒で点滅
     ctx.beginPath(); ctx.arc(0, 0, CFG.PADDLE_R, 0, TAU); ctx.stroke();
@@ -1625,6 +2177,7 @@ function draw(now) {
       ctx.stroke();
     }
   }
+  ctx.globalAlpha = 1;
 
   // 砲台(リングの縁、リングと一緒に回る)
   for (const a of turretAngles()) {
@@ -1671,16 +2224,18 @@ function draw(now) {
     ctx.fillStyle = '#ff7a45';
     ctx.beginPath(); ctx.arc(W - 60 - i * 14, 22, 5, 0, TAU); ctx.fill();
   }
-  // 2行目: 経験値バー
+  // 2行目: 経験値バー(ボス戦中はボスの体力)
   ctx.fillStyle = 'rgba(255,255,255,0.08)';
   ctx.fillRect(16, 40, W - 32, 5);
-  ctx.fillStyle = '#7dffb0';
-  ctx.fillRect(16, 40, (W - 32) * clamp(xp / xpNext, 0, 1), 5);
+  const bossBar = boss && phase === 'boss';
+  ctx.fillStyle = bossBar ? '#ff4d6d' : '#7dffb0';
+  ctx.fillRect(16, 40, (W - 32) * clamp(bossBar ? boss.hp / boss.max : xp / xpNext, 0, 1), 5);
   // 3行目: 装備
   ctx.font = '700 12px "Hiragino Sans","Noto Sans JP",sans-serif';
   ctx.textAlign = 'left';
   let x = 16;
   const chips = [];
+  if (mode === 'stage' && state !== 'home') chips.push(bossBar ? [BOSS_NAME[boss.type], '#ff4d6d'] : ['STAGE ' + Math.min(stage, 4), '#ff7a45']);
   if (omni > 0) chips.push(['全方位 ' + Math.ceil(omni), '#ffffff']);
   if (barrier) chips.push(['バリア', '#4cc9f0']);
   for (const k of EQ_KEYS) if (eq[k]) chips.push([EQUIP[k].short + ' ' + eq[k], null]);
@@ -1697,6 +2252,7 @@ function draw(now) {
     ctx.fillText(label, x + 8, 64.5);
     x += w + 6;
   }
+  drawBanner();
 }
 
 // ===== ループ =====
@@ -1722,6 +2278,7 @@ function frame(now) {
     }
   }
   if (state !== 'play' && state !== 'ready') wheelVel = 0;
+  if (state === 'play' || state === 'ready') constrainPaddle(); // クラーケンがつかんだ場所は通れない
   // ギアの歯が1枚進むごとにカチッと鳴らす
   if (state === 'play' || state === 'ready') {
     tickAcc += Math.abs(wrap(paddleA - tickLast));
@@ -1748,6 +2305,12 @@ function frame(now) {
     for (const b of balls) { b.trail.push([b.x, b.y]); if (b.trail.length > 10) b.trail.shift(); }
   }
   if (state === 'play' || state === 'ready') outerMost = updateRings(dt);
+  // STAGEモード: カットシーン・ボス戦
+  if (state === 'cut') { updateCut(dt); stickBall(); }
+  if (boss && (state === 'play' || state === 'ready' || state === 'cut')) updateBossAnim(dt);
+  if (state === 'play' && phase === 'boss' && boss && !cut) updateBossFight(dt);
+  if (invuln > 0 && state === 'play') invuln -= dt;
+  updateFx(dt);
   for (const b of blocks) if (b.flash > 0) b.flash -= dt;
   if (missFlash > 0) missFlash -= dt;
   if (barrierFlash > 0) barrierFlash -= dt;
