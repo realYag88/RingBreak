@@ -116,7 +116,8 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .slot.sel .ch{border-color:var(--acc);color:var(--acc)}
 #eErr{color:#ff8a8a;opacity:1}
 #entry .btns{max-width:300px}
-#btnEntry{width:100%;max-width:340px;min-width:0}
+#rEntryHint:empty{display:none}
+#btnRankShare{width:100%;max-width:360px;min-width:0}
 #rEntryHint{margin:-6px 0 0;font-size:13px;opacity:.8}
 </style>
 <div id="rank" class="screen">
@@ -127,6 +128,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <ol id="rankList"></ol>
   <p class="recEmpty" id="rankMsg" hidden></p>
   <div class="btns" id="rankBtnsHome"><button class="pri" id="btnRankBack">戻る</button><button id="btnRankReload">更新</button></div>
+  <button id="btnRankShare" hidden>記録を共有</button>
   <div class="btns" id="rankBtnsOver" hidden><button class="pri" id="btnRankRetry">もう一度</button><button id="btnRankHome">タイトルへ</button></div>
 </div>
 
@@ -203,7 +205,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
     <div class="recSub" id="rSub"></div>
     <div class="recEq" id="rEq"></div>
   </div>
-  <button id="btnEntry">ランキングに登録</button>
+  <div class="btns"><button id="btnEntry">ランキングに登録</button><button id="btnShare">共有</button></div>
   <p class="sub" id="rEntryHint"></p>
   <div class="btns"><button class="pri" id="btnRetry">もう一度</button><button id="btnHome">タイトルへ</button></div>
   <div class="ad-game" id="adOver"><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-4013882237998851" data-ad-slot="1922639370" data-ad-format="horizontal" data-full-width-responsive="false"></ins></div>
@@ -303,7 +305,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v0.9.0';
+const VERSION = 'v0.9.1';
 const BEST_KEY = 'caprame-ringbreak-best';
 const REC_KEY = 'caprame-ringbreak-records';
 const REC_MAX = 10;
@@ -922,6 +924,7 @@ function loadAd(id) {
 }
 function gameOver(why) {
   state = 'over';
+  captureBoard();
   sfx('over');
   const isBest = score > best;
   if (isBest) { best = score; try { localStorage.setItem(BEST_KEY, best); } catch (e) {} }
@@ -947,6 +950,8 @@ function gameOver(why) {
   lastRun = { score, time: Math.floor(elapsed), level, blocks: blocksBroken, caps: capsTaken, gear: settings.gear };
   submitted = false;
   $('btnEntry').hidden = score <= 0;
+  shareInfo = { score, time: elapsed, level, blocks: blocksBroken, caps: capsTaken, eqs, stamp: $('recVer').textContent, name: null, rank: null };
+  makeShare();
   show('over');
   overHint();
 }
@@ -1180,6 +1185,7 @@ async function sendEntry() {
     try { localStorage.setItem(NAME_KEY, name); } catch (e) {}
     rankData = d; rankStatus = 'ok';
     rankMine = { id: d.id, rank: d.rank };
+    if (shareInfo) { shareInfo.name = name; shareInfo.rank = d.rank; makeShare(); }
     $('btnEntry').hidden = true;
     $('rEntryHint').textContent = 'ランキングに登録しました';
     state = 'over';
@@ -1226,6 +1232,7 @@ function openRank(from) {
   if (from === 'home') rankMine = null;
   $('rankBtnsHome').hidden = from !== 'home';
   $('rankBtnsOver').hidden = from === 'home';
+  $('btnRankShare').hidden = from === 'home';
   show('rank');
   if (from === 'home') loadRank(); else renderRank();
 }
@@ -1235,6 +1242,105 @@ $('btnRankBack').onclick = () => show('home');
 $('btnRankReload').onclick = loadRank;
 $('btnRankRetry').onclick = startGame;
 $('btnRankHome').onclick = () => { state = 'home'; show('home'); };
+
+// ===== 記録の共有(SNS用の画像 1080×1350) =====
+const SHARE_URL = 'https://caprame.com/RingBreak/';
+let boardShot = null, shareInfo = null, shareBlob = null, shareGen = 0;
+// ゲームオーバーの瞬間の盤面(リングのギアまで)を切り取っておく
+function captureBoard() {
+  try {
+    missFlash = 0;
+    draw(performance.now()); // 「タップで発射」やボールを消した盤面を描き直してから切り取る
+    const S = (Rg + th / 2 + 6) * 2;
+    const c = document.createElement('canvas');
+    c.width = c.height = Math.round(S * dpr);
+    c.getContext('2d').drawImage(cv, (cx - S / 2) * dpr, (cy - S / 2) * dpr, S * dpr, S * dpr, 0, 0, c.width, c.height);
+    boardShot = c;
+  } catch (e) { boardShot = null; }
+}
+function drawShare() {
+  const c = document.createElement('canvas');
+  c.width = 1080; c.height = 1350;
+  const g = c.getContext('2d');
+  const F = (w, px) => w + ' ' + px + 'px "Chakra Petch","Hiragino Sans","Noto Sans JP",sans-serif';
+  const s = shareInfo;
+  g.fillStyle = '#0b0c10'; g.fillRect(0, 0, 1080, 1350);
+  // 見出し(記録カードと同じアイコン)
+  g.save(); g.translate(72, 56); g.scale(2.4, 2.4);
+  g.lineWidth = 3; g.strokeStyle = '#3a4050'; g.setLineDash([3, 2]); g.beginPath(); g.arc(20, 20, 18, 0, TAU); g.stroke();
+  g.lineWidth = 5; g.strokeStyle = '#4cc9f0'; g.setLineDash([7, 1.5]); g.beginPath(); g.arc(20, 20, 10, 0, TAU); g.stroke();
+  g.setLineDash([]); g.fillStyle = '#2b2f3c'; g.beginPath(); g.arc(20, 20, 4, 0, TAU); g.fill();
+  g.lineWidth = 3; g.lineCap = 'round'; g.strokeStyle = '#ff7a45'; g.beginPath(); g.moveTo(8, 30); g.arc(20, 20, Math.hypot(12, 10), Math.PI - Math.atan2(10, 12), Math.atan2(10, 12), true); g.stroke();
+  g.restore();
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  g.fillStyle = '#ece8e1'; g.font = F(700, 60); g.fillText('RING BREAK', 192, 118);
+  g.globalAlpha = 0.6; g.font = F(500, 28); g.fillText(s.stamp, 194, 158); g.globalAlpha = 1;
+  // 盤面
+  if (boardShot) {
+    const B = 780, bx = (1080 - B) / 2, by = 190;
+    g.drawImage(boardShot, bx, by, B, B);
+  }
+  // スコア
+  g.globalAlpha = 0.6; g.fillStyle = '#ece8e1'; g.font = F(500, 28); g.fillText('SCORE', 76, 1018); g.globalAlpha = 1;
+  g.fillStyle = '#ff7a45'; g.font = F(700, 128); g.fillText(String(s.score), 70, 1132);
+  // ランキングに登録した時は順位
+  if (s.rank) {
+    g.textAlign = 'right';
+    g.globalAlpha = 0.6; g.fillStyle = '#ece8e1'; g.font = F(500, 28); g.fillText('RANKING  ' + s.name, 1004, 1018); g.globalAlpha = 1;
+    g.font = F(700, 50); g.fillStyle = '#ece8e1';
+    g.fillText('DAY ' + s.rank.day + '位', 1004, 1074);
+    g.fillText('WEEK ' + s.rank.week + '位', 1004, 1132);
+    g.textAlign = 'left';
+  }
+  // 時間・レベル・ブロック・カプセル
+  g.fillStyle = '#ece8e1'; g.font = F(700, 38);
+  g.fillText('TIME ' + fmtTime(s.time) + '   LV ' + s.level + '   ブロック ' + s.blocks + '   カプセル ' + s.caps, 76, 1196);
+  // 装備
+  g.font = F(700, 28);
+  let x = 76;
+  for (const t of (s.eqs.length ? s.eqs : ['装備なし'])) {
+    const w = g.measureText(t).width + 32;
+    if (x + w > 1004) break;
+    g.strokeStyle = '#3a4050'; g.lineWidth = 2;
+    g.beginPath(); if (g.roundRect) g.roundRect(x, 1222, w, 46, 23); else g.rect(x, 1222, w, 46); g.stroke();
+    g.fillStyle = '#ece8e1'; g.fillText(t, x + 16, 1255);
+    x += w + 12;
+  }
+  // フッター
+  g.globalAlpha = 0.55; g.fillStyle = '#ece8e1'; g.font = F(500, 28); g.fillText('caprame.com/RingBreak/', 76, 1322); g.globalAlpha = 1;
+  g.textAlign = 'right'; g.fillStyle = '#ff7a45'; g.font = F(700, 28); g.fillText('#RINGBREAK', 1004, 1322);
+  return c;
+}
+// 共有ボタンを押した時にすぐ共有メニューを開けるよう、画像は先に作っておく
+function makeShare() {
+  if (!shareInfo) return;
+  const gen = ++shareGen;
+  shareBlob = null;
+  const run = () => { if (gen !== shareGen) return; drawShare().toBlob(b => { if (gen === shareGen) shareBlob = b; }, 'image/png'); };
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(run, run);
+}
+async function shareRecord() {
+  if (!shareInfo) return;
+  let blob = shareBlob;
+  if (!blob) blob = await new Promise(r => drawShare().toBlob(r, 'image/png'));
+  if (!blob) return;
+  const file = new File([blob], 'ringbreak-' + shareInfo.score + '.png', { type: 'image/png' });
+  const text = 'RING BREAK SCORE ' + shareInfo.score + ' #RINGBREAK';
+  const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  // スマホ: 画像付きで共有メニューを開く(X・Instagramなどはそこから選ぶ)
+  if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], text: text + ' ' + SHARE_URL }); } catch (e) {}
+    return;
+  }
+  // PC: 画像を保存して、文章入りのXの投稿画面を開く(画像は自分で添付する)
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  window.open('https://x.com/intent/post?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(SHARE_URL), '_blank', 'noopener');
+}
+$('btnShare').onclick = shareRecord;
+$('btnRankShare').onclick = shareRecord;
 $('btnRetry').onclick = startGame;
 $('btnHome').onclick = () => { state = 'home'; show('home'); };
 show('home');
