@@ -314,7 +314,7 @@ const CFG = {
 // 装備: 名前, 短い名前, 最大レベル, 説明
 const EQUIP = {
   ext:    { name: 'パドル延長', short: '延長', max: 5, desc: lv => 'パドルの長さ +' + Math.round(CFG.EXT_PER_LV * 100 * lv) + '%' },
-  twin:   { name: '対のパドル', short: '対',   max: 2, desc: lv => lv === 1 ? '反対側に2枚目のパドル' : 'パドル3枚を均等に配置' },
+  twin:   { name: '対のパドル', short: '対',   max: 2, desc: lv => (lv === 1 ? '反対側に2枚目のパドル' : 'パドル3枚を均等に配置') + '(ボス戦中は消え、パドルが' + TWIN_BOSS * 100 * lv + '%長くなる)' },
   ball:   { name: '球+1',       short: '球',   max: 3, desc: lv => '発射する球が ' + (1 + lv) + ' 個' },
   pierce: { name: '貫通',       short: '貫通', max: 3, desc: lv => '打ち返してから ' + lv + ' 個まで、跳ね返らずに壊して進む' },
   blast:  { name: '爆発',       short: '爆発', max: 3, desc: lv => '当たった周り(半径' + CFG.BLAST_PER_LV * lv + ')にも1ダメージ' },
@@ -322,6 +322,7 @@ const EQUIP = {
   magnet: { name: '磁力',       short: '磁力', max: 3, desc: lv => '経験値の粒をパドルへ引き寄せる(範囲 Lv' + lv + ')' }
 };
 const EQ_KEYS = Object.keys(EQUIP);
+const TWIN_BOSS = 0.15; // ボス戦中、対のパドル1レベルごとにメインのパドルが長くなる割合
 const COLORS = ['#4cc9f0', '#8a7dff', '#f72585', '#ffd166', '#ff7a45', '#ffffff'];
 
 const cv = document.getElementById('cv');
@@ -346,7 +347,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.0.0';
+const VERSION = 'v1.0.1';
 const BEST_KEY = 'caprame-ringbreak-best';
 const REC_KEY = 'caprame-ringbreak-records';
 const REC_MAX = 10;
@@ -506,8 +507,9 @@ function meshAngle(thA, Na, Nb) {
 }
 
 // ===== 装備の効果 =====
-const arcNow = () => CFG.PADDLE_ARC * (1 + CFG.EXT_PER_LV * eq.ext);
+const arcNow = () => CFG.PADDLE_ARC * (1 + CFG.EXT_PER_LV * eq.ext) * (phase === 'boss' ? 1 + TWIN_BOSS * eq.twin : 1);
 function paddleAngles() {
+  if (phase === 'boss') return [paddleA]; // ボス戦中は対のパドルを出さない
   if (eq.twin >= 2) return [paddleA, paddleA + TAU / 3, paddleA - TAU / 3];
   if (eq.twin === 1) return [paddleA, paddleA + Math.PI];
   return [paddleA];
