@@ -27,4 +27,4 @@
 
 ベストスコア・記録・設定はこの端末のブラウザの中に保存されます(キー: `caprame-ringbreak-best`、`caprame-ringbreak-records`、`caprame-ringbreak-settings`、`caprame-ringbreak-name`、`caprame-ringbreak-dev`)。
 
-現在のバージョン: v0.9.1
+現在のバージョン: v0.9.2

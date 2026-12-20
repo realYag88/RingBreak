@@ -28,6 +28,10 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#1a0d06}
 button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .big{font-size:34px;font-weight:700;margin:0;line-height:1.1}
 .stat{font-size:16px;margin:0;opacity:.85}
+#bestTxt span{font-size:13px;letter-spacing:.12em;opacity:.55;margin-right:8px}
+#bestTxt b{font-size:22px}
+#verTxt{font-size:12px;opacity:.4}
+#home .homeSub{max-width:220px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -36,11 +40,11 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 
 <div id="home" class="screen on">
   <h1>RING<br><b>BREAK</b></h1>
-  <p class="sub">中心から迫るリングを、外へ引っぱられるボールで崩す</p>
+  <p class="sub">舵輪を回して、迫るリングを砕け</p>
   <p class="stat" id="bestTxt"></p>
   <button class="pri" id="btnStart">スタート</button>
   <button id="btnRank">ランキング</button>
-  <button id="btnRecs">記録</button>
+  <div class="btns homeSub"><button id="btnHow">遊び方</button><button id="btnRecs">記録</button></div>
   <p class="sub" id="verTxt"></p>
   <div class="ad-game" id="adHome"><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-4013882237998851" data-ad-slot="1922639370" data-ad-format="horizontal" data-full-width-responsive="false"></ins></div>
 </div>
@@ -143,6 +147,36 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <p class="sub">舵輪を回して文字を選び、タップで次の文字へ</p>
   <p class="sub" id="eErr" hidden></p>
   <div class="btns"><button id="btnEntryCancel">やめる</button><button class="pri" id="btnEntryOk">登録</button></div>
+</div>
+
+<style>
+/* 遊び方 */
+#how{justify-content:flex-start;padding-top:32px;gap:14px}
+.howPage{width:100%;max-width:360px;display:grid;gap:8px;margin:0;padding:0;list-style:none;text-align:left}
+.howPage li{padding:10px 14px;border-radius:14px;background:#151820;border:1px solid #2a2f3c;font-size:15px;line-height:1.55}
+#howCaps li{display:grid;grid-template-columns:36px 1fr;gap:2px 12px;align-items:center}
+#howCaps canvas{grid-row:span 2;width:36px;height:36px;position:static;display:block}
+#howCaps b{font-size:16px}
+#howCaps span{font-size:13px;opacity:.8}
+.dots{display:flex;gap:8px}
+.dots i{width:8px;height:8px;border-radius:50%;background:#3a4050}
+.dots i.on{background:var(--acc)}
+#how .btns{max-width:360px}
+@media (max-height:640px){#how{padding-top:14px;gap:8px}#how .big{font-size:26px}.howPage{gap:6px}.howPage li{padding:6px 12px;font-size:13.5px;line-height:1.45}#howCaps canvas{width:30px;height:30px}#howCaps b{font-size:14px}#howCaps span{font-size:12px}}
+</style>
+<div id="how" class="screen">
+  <p class="big" id="howTitle">あそびかた</p>
+  <ul class="howPage" id="howBasic">
+    <li>円状のブロック崩しです。</li>
+    <li>舵輪を回すと、ギアでつながったパドルが回ります。</li>
+    <li>球は外側へ引っぱられます。</li>
+    <li>ブロックは一定時間で増え、赤い線に届くと残機が1つ減ります。</li>
+    <li>経験値の粒を拾うとレベルアップして装備を1つ選べます。</li>
+    <li>右上の歯車から、ギアの感度(1倍〜2倍)とギアのサイズ(標準・大きい舵輪)を変えられます。</li>
+  </ul>
+  <ul class="howPage" id="howCaps" hidden></ul>
+  <div class="dots"><i id="howDot0"></i><i id="howDot1"></i></div>
+  <div class="btns"><button id="btnHowL">タイトルへ</button><button class="pri" id="btnHowR">次へ</button></div>
 </div>
 
 <div id="set" class="screen">
@@ -305,7 +339,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v0.9.1';
+const VERSION = 'v0.9.2';
 const BEST_KEY = 'caprame-ringbreak-best';
 const REC_KEY = 'caprame-ringbreak-records';
 const REC_MAX = 10;
@@ -957,8 +991,8 @@ function gameOver(why) {
 }
 
 function show(id) {
-  for (const s of ['home', 'lvup', 'over', 'set', 'recs', 'rank', 'entry']) $(s).classList.toggle('on', s === id);
-  if (id === 'home') $('bestTxt').textContent = best ? 'BEST ' + best : '';
+  for (const s of ['home', 'lvup', 'over', 'set', 'recs', 'rank', 'entry', 'how']) $(s).classList.toggle('on', s === id);
+  if (id === 'home') $('bestTxt').innerHTML = best ? '<span>BEST</span><b>' + best + '</b>' : '';
   $('btnSet').classList.toggle('on', id === null || id === 'home');
   if (id === 'home' || id === 'over') loadAd(id);
 }
@@ -1341,6 +1375,46 @@ async function shareRecord() {
 }
 $('btnShare').onclick = shareRecord;
 $('btnRankShare').onclick = shareRecord;
+
+// ===== 遊び方の画面(1ページ目: 概要、2ページ目: カプセル) =====
+const CAP_DESC = {
+  outer:   '一番外側のリングをまとめて壊す',
+  diag:    '拾った位置を通る一直線を壊す',
+  cross:   '拾った位置から十字に壊す',
+  life:    '残機が1つ増える(最大' + CFG.MAX_LIVES + ')',
+  omni:    CFG.OMNI_TIME + '秒間、パドルが1周つながる',
+  barrier: '外周に壁ができ、球を1回だけ跳ね返す'
+};
+let howPage = 0;
+function buildHowCaps() {
+  const ul = $('howCaps');
+  if (ul.childElementCount) return;
+  for (const k of Object.keys(CAPSULES)) {
+    const li = document.createElement('li');
+    const c = document.createElement('canvas');
+    c.width = c.height = 72;
+    const g = c.getContext('2d');
+    g.scale(72 / (CFG.CAPSULE_R * 2 + 2), 72 / (CFG.CAPSULE_R * 2 + 2));
+    drawCapsule({ x: CFG.CAPSULE_R + 1, y: CFG.CAPSULE_R + 1, type: k }, g);
+    const b = document.createElement('b'); b.textContent = CAPSULES[k].name; b.style.color = CAPSULES[k].color;
+    const sp = document.createElement('span'); sp.textContent = CAP_DESC[k];
+    li.append(c, b, sp);
+    ul.append(li);
+  }
+}
+function renderHow() {
+  $('howBasic').hidden = howPage !== 0;
+  $('howCaps').hidden = howPage !== 1;
+  $('howTitle').textContent = howPage === 0 ? 'あそびかた' : 'カプセル';
+  $('howDot0').classList.toggle('on', howPage === 0);
+  $('howDot1').classList.toggle('on', howPage === 1);
+  $('btnHowL').textContent = howPage === 0 ? 'タイトルへ' : '前へ';
+  $('btnHowR').textContent = howPage === 0 ? '次へ' : 'タイトルへ';
+  $('how').scrollTop = 0;
+}
+$('btnHow').onclick = () => { howPage = 0; buildHowCaps(); renderHow(); show('how'); };
+$('btnHowL').onclick = () => { if (howPage === 0) show('home'); else { howPage = 0; renderHow(); } };
+$('btnHowR').onclick = () => { if (howPage === 1) show('home'); else { howPage = 1; renderHow(); } };
 $('btnRetry').onclick = startGame;
 $('btnHome').onclick = () => { state = 'home'; show('home'); };
 show('home');
@@ -1428,21 +1502,21 @@ function drawWheel(a0) {
 }
 
 let outerMost = 0;
-function drawCapsule(c) {
+function drawCapsule(c, g = ctx) {
   const d = CAPSULES[c.type], R = CFG.CAPSULE_R;
-  ctx.fillStyle = d.color;
-  ctx.beginPath(); ctx.arc(c.x, c.y, R, 0, TAU); ctx.fill();
-  ctx.strokeStyle = '#0b0c10'; ctx.fillStyle = '#0b0c10';
-  ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.save(); ctx.translate(c.x, c.y);
-  ctx.beginPath();
-  if (c.type === 'outer') { ctx.arc(0, 0, 3.6, 0, TAU); ctx.stroke(); }
-  else if (c.type === 'diag') { ctx.moveTo(-3, 3); ctx.lineTo(3, -3); ctx.stroke(); }
-  else if (c.type === 'cross') { ctx.moveTo(-3.5, 0); ctx.lineTo(3.5, 0); ctx.moveTo(0, -3.5); ctx.lineTo(0, 3.5); ctx.stroke(); }
-  else if (c.type === 'life') { ctx.moveTo(0, 3.5); ctx.bezierCurveTo(-5, 0, -3, -4.5, 0, -1.8); ctx.bezierCurveTo(3, -4.5, 5, 0, 0, 3.5); ctx.fill(); }
-  else if (c.type === 'omni') { ctx.arc(0, 0, 4, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 1.6, 0, TAU); ctx.fill(); }
-  else { ctx.moveTo(0, -4); ctx.lineTo(3.6, -2.6); ctx.lineTo(3, 1.5); ctx.lineTo(0, 4); ctx.lineTo(-3, 1.5); ctx.lineTo(-3.6, -2.6); ctx.closePath(); ctx.fill(); }
-  ctx.restore();
+  g.fillStyle = d.color;
+  g.beginPath(); g.arc(c.x, c.y, R, 0, TAU); g.fill();
+  g.strokeStyle = '#0b0c10'; g.fillStyle = '#0b0c10';
+  g.lineWidth = 1.6; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.save(); g.translate(c.x, c.y);
+  g.beginPath();
+  if (c.type === 'outer') { g.arc(0, 0, 3.6, 0, TAU); g.stroke(); }
+  else if (c.type === 'diag') { g.moveTo(-3, 3); g.lineTo(3, -3); g.stroke(); }
+  else if (c.type === 'cross') { g.moveTo(-3.5, 0); g.lineTo(3.5, 0); g.moveTo(0, -3.5); g.lineTo(0, 3.5); g.stroke(); }
+  else if (c.type === 'life') { g.moveTo(0, 3.5); g.bezierCurveTo(-5, 0, -3, -4.5, 0, -1.8); g.bezierCurveTo(3, -4.5, 5, 0, 0, 3.5); g.fill(); }
+  else if (c.type === 'omni') { g.arc(0, 0, 4, 0, TAU); g.stroke(); g.beginPath(); g.arc(0, 0, 1.6, 0, TAU); g.fill(); }
+  else { g.moveTo(0, -4); g.lineTo(3.6, -2.6); g.lineTo(3, 1.5); g.lineTo(0, 4); g.lineTo(-3, 1.5); g.lineTo(-3.6, -2.6); g.closePath(); g.fill(); }
+  g.restore();
 }
 
 function draw(now) {
