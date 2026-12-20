@@ -19,7 +19,8 @@
 - `index.html` … ゲーム本体(CSS・JSを含む1ファイル)
 - `icon.svg` … アイコン
 - `CHANGELOG.md` … 更新履歴
+- `mascot/shark_*.png` … マスコットのドット絵(72×108、縁取りあり)。idle・cheer・sad・panic の4枚。差し替える時は同じ名前・同じ大きさで作り、足元(尾びれ)を画像の下端に合わせる。`index.html` には埋め込んであるので、差し替えた後は埋め込み直しが必要
 
 ベストスコア・記録・設定はこの端末のブラウザの中に保存されます(キー: `caprame-ringbreak-best`、`caprame-ringbreak-records`、`caprame-ringbreak-settings`)。
 
-現在のバージョン: v0.7.0
+現在のバージョン: v0.8.0
