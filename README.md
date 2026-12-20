@@ -13,14 +13,17 @@
 - 壊したブロックから出る経験値の粒をパドルで拾うと、レベルが上がり装備を選べます。
 - 右上の歯車のボタンで一時停止と設定(ギアの組み方・ギアの感度・効果音)ができます。
 - PCでは ← → キーで回転、スペースキーで発射、Escキーで一時停止。
+- ゲームオーバー後に「ランキングに登録」から3文字の名前でオンラインランキングに登録できます。DAY(毎日0:00)とWEEK(毎週月曜0:00)でリセットされます(日本時間)。
 
 ## ファイル
 
 - `index.html` … ゲーム本体(CSS・JSを含む1ファイル)
 - `icon.svg` … アイコン
 - `CHANGELOG.md` … 更新履歴
+- `worker/index.js` … オンラインランキングのAPI(Cloudflare Workers。`GET /scores` で DAY・WEEK の上位10件、`POST /scores` で登録)
+- `wrangler.jsonc` … APIの設定(Worker名 `ringbreak`、D1 `ringbreak-ranking`、`api.caprame.com`)。main に push すると Cloudflare が自動でデプロイする
 - `mascot/shark_*.png` … マスコットのサメの船長のドット絵(72×108、縁取りあり。idle・cheer・sad・panic)。v0.8.1でゲームからは外したが、今後のために残している
 
-ベストスコア・記録・設定はこの端末のブラウザの中に保存されます(キー: `caprame-ringbreak-best`、`caprame-ringbreak-records`、`caprame-ringbreak-settings`)。
+ベストスコア・記録・設定はこの端末のブラウザの中に保存されます(キー: `caprame-ringbreak-best`、`caprame-ringbreak-records`、`caprame-ringbreak-settings`、`caprame-ringbreak-name`、`caprame-ringbreak-dev`)。
 
-現在のバージョン: v0.8.1
+現在のバージョン: v0.9.0

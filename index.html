@@ -39,6 +39,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <p class="sub">中心から迫るリングを、外へ引っぱられるボールで崩す</p>
   <p class="stat" id="bestTxt"></p>
   <button class="pri" id="btnStart">スタート</button>
+  <button id="btnRank">ランキング</button>
   <button id="btnRecs">記録</button>
   <p class="sub" id="verTxt"></p>
   <div class="ad-game" id="adHome"><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-4013882237998851" data-ad-slot="1922639370" data-ad-format="horizontal" data-full-width-responsive="false"></ins></div>
@@ -86,6 +87,60 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <div class="btns" id="recBtns"><button class="pri" id="btnRecBack">戻る</button><button id="btnRecClear">記録を消す</button></div>
   <p class="sub" id="recConfirmTxt" hidden>記録をすべて消します。元に戻せません。</p>
   <div class="btns" id="recConfirm" hidden><button id="btnRecNo">やめる</button><button class="pri" id="btnRecYes">消す</button></div>
+</div>
+
+<style>
+/* オンラインランキング */
+#rank{justify-content:flex-start;padding-top:32px;gap:12px}
+#rank .seg{width:100%;max-width:240px}
+#rank .seg button{flex:1;min-height:40px;font-size:15px;letter-spacing:.08em}
+#rankList{width:100%;max-width:360px;display:grid;gap:6px;margin:0;padding:0;list-style:none}
+#rankList li{display:grid;grid-template-columns:32px 52px 1fr auto;gap:8px;align-items:center;text-align:left;padding:8px 12px;border-radius:14px;background:#151820;border:1px solid #2a2f3c}
+#rankList li.me{border-color:var(--acc);background:#1d1712}
+#rankList .no{font-size:18px;font-weight:700;text-align:center;opacity:.8}
+#rankList li:first-child .no{color:var(--acc);opacity:1}
+#rankList .nm{font-size:18px;font-weight:700;letter-spacing:.12em}
+#rankList .sc{font-size:18px;font-weight:700}
+#rankList .meta{font-size:12px;opacity:.7;white-space:nowrap}
+#rankMine{margin:0;font-size:14px}
+#rankMine b{color:var(--acc)}
+#rank .btns{max-width:360px}
+/* 名前入力(舵輪が見えるよう、リングより下は空けておく) */
+#entry{bottom:auto;height:var(--fieldB,60vh);gap:10px;padding:12px 16px;background:rgba(8,9,12,.9)}
+#entry .big{font-size:26px;letter-spacing:.08em}
+#entry .stat b{color:var(--acc)}
+#slots{display:flex;gap:14px;justify-content:center}
+.slot{display:flex;flex-direction:column;align-items:center;gap:4px}
+.slot button{min-width:0;width:52px;min-height:0;height:34px;padding:0;font-size:14px;border-radius:10px;border-color:#3a4050}
+.slot .ch{display:flex;align-items:center;justify-content:center;width:56px;height:60px;border-radius:12px;border:2px solid #3a4050;background:#151820;font-size:38px;font-weight:700;line-height:1;cursor:pointer}
+.slot.sel .ch{border-color:var(--acc);color:var(--acc)}
+#eErr{color:#ff8a8a;opacity:1}
+#entry .btns{max-width:300px}
+#btnEntry{width:100%;max-width:340px;min-width:0}
+#rEntryHint{margin:-6px 0 0;font-size:13px;opacity:.8}
+</style>
+<div id="rank" class="screen">
+  <p class="big">RANKING</p>
+  <div class="seg" id="rankTabs"><button data-rp="day">DAY</button><button data-rp="week">WEEK</button></div>
+  <p class="sub" id="rankSpan"></p>
+  <p id="rankMine" hidden></p>
+  <ol id="rankList"></ol>
+  <p class="recEmpty" id="rankMsg" hidden></p>
+  <div class="btns" id="rankBtnsHome"><button class="pri" id="btnRankBack">戻る</button><button id="btnRankReload">更新</button></div>
+  <div class="btns" id="rankBtnsOver" hidden><button class="pri" id="btnRankRetry">もう一度</button><button id="btnRankHome">タイトルへ</button></div>
+</div>
+
+<div id="entry" class="screen">
+  <p class="big">NAME ENTRY</p>
+  <p class="stat">SCORE <b id="eScore"></b></p>
+  <div id="slots">
+    <div class="slot"><button data-up="0" aria-label="1文字目を次の文字に">▲</button><span class="ch" data-slot="0"></span><button data-dn="0" aria-label="1文字目を前の文字に">▼</button></div>
+    <div class="slot"><button data-up="1" aria-label="2文字目を次の文字に">▲</button><span class="ch" data-slot="1"></span><button data-dn="1" aria-label="2文字目を前の文字に">▼</button></div>
+    <div class="slot"><button data-up="2" aria-label="3文字目を次の文字に">▲</button><span class="ch" data-slot="2"></span><button data-dn="2" aria-label="3文字目を前の文字に">▼</button></div>
+  </div>
+  <p class="sub">舵輪を回して文字を選び、タップで次の文字へ</p>
+  <p class="sub" id="eErr" hidden></p>
+  <div class="btns"><button id="btnEntryCancel">やめる</button><button class="pri" id="btnEntryOk">登録</button></div>
 </div>
 
 <div id="set" class="screen">
@@ -148,6 +203,8 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
     <div class="recSub" id="rSub"></div>
     <div class="recEq" id="rEq"></div>
   </div>
+  <button id="btnEntry">ランキングに登録</button>
+  <p class="sub" id="rEntryHint"></p>
   <div class="btns"><button class="pri" id="btnRetry">もう一度</button><button id="btnHome">タイトルへ</button></div>
   <div class="ad-game" id="adOver"><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-4013882237998851" data-ad-slot="1922639370" data-ad-format="horizontal" data-full-width-responsive="false"></ins></div>
 </div>
@@ -246,7 +303,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v0.8.1';
+const VERSION = 'v0.9.0';
 const BEST_KEY = 'caprame-ringbreak-best';
 const REC_KEY = 'caprame-ringbreak-records';
 const REC_MAX = 10;
@@ -283,6 +340,7 @@ function layout() {
   th = pitch * 0.62;
   cx = W / 2;
   cy = hudH + th + 6 + Rg;
+  document.documentElement.style.setProperty('--fieldB', Math.round(cy + Rg + th / 2) + 'px'); // 名前入力の画面はここまで
   if (settings.gear === 'big') {
     // 大きい舵輪: 中心を画面の下端あたりに置き、後ろのギアをリングと直接かみ合わせる(逆向きに回る)
     Nd = Math.max(12, Math.round(TAU * (H - 12 - cy - Rg) / pitch));
@@ -885,11 +943,16 @@ function gameOver(why) {
   saveRecords();
   const rank = records.indexOf(rec) + 1;
   $('rRank').innerHTML = rank ? '自分の記録で <b>' + rank + '位</b>' : '自分の記録ではランク外';
+  // オンラインランキングに送る内容
+  lastRun = { score, time: Math.floor(elapsed), level, blocks: blocksBroken, caps: capsTaken, gear: settings.gear };
+  submitted = false;
+  $('btnEntry').hidden = score <= 0;
   show('over');
+  overHint();
 }
 
 function show(id) {
-  for (const s of ['home', 'lvup', 'over', 'set', 'recs']) $(s).classList.toggle('on', s === id);
+  for (const s of ['home', 'lvup', 'over', 'set', 'recs', 'rank', 'entry']) $(s).classList.toggle('on', s === id);
   if (id === 'home') $('bestTxt').textContent = best ? 'BEST ' + best : '';
   $('btnSet').classList.toggle('on', id === null || id === 'home');
   if (id === 'home' || id === 'over') loadAd(id);
@@ -955,11 +1018,16 @@ cv.addEventListener('pointermove', e => {
   p.lx = e.clientX; p.ly = e.clientY;
   if (!p.wheel) return;
   const psi = p.ring ? ringAngle(e.clientX, e.clientY) : wheelAngle(e.clientX, e.clientY);
-  if (psi !== null && p.psi !== null && (state === 'play' || state === 'ready')) {
+  if (psi !== null && p.psi !== null && (state === 'play' || state === 'ready' || state === 'entry')) {
     // 舵輪を回した角度 × ギア比 だけリング(パドル)が回る。リングを直接回す時は指と同じ角度
     // (慣性の計算のため、舵輪の回転量に直して扱う)
     const d = p.ring ? wrap(psi - p.psi) / gearRatio : wrap(psi - p.psi);
     paddleA = wrap(paddleA + d * gearRatio);
+    // 名前入力: 舵輪を一定量回すごとに文字を1つ進める(時計回りで次の文字)
+    if (state === 'entry') {
+      entryAcc += d;
+      while (Math.abs(entryAcc) >= LETTER_STEP) { const sg = Math.sign(entryAcc); shiftLetter(sg); entryAcc -= sg * LETTER_STEP; }
+    }
     const now = performance.now();
     p.samples.push([now, d]);
     while (p.samples.length && now - p.samples[0][0] > CFG.WHEEL_SAMPLE * 1000) p.samples.shift();
@@ -980,13 +1048,14 @@ const endPointer = e => {
       if (Math.abs(v) >= CFG.WHEEL_FLICK) wheelVel = clamp(v, -CFG.WHEEL_MAX, CFG.WHEEL_MAX);
     }
   }
-  if (p.moved < 10 && performance.now() - p.t < 350) launch();
+  if (p.moved < 10 && performance.now() - p.t < 350) { if (state === 'entry') moveSlot(1); else launch(); }
 };
 cv.addEventListener('pointerup', endPointer);
 cv.addEventListener('pointercancel', e => pointers.delete(e.pointerId));
 
 const keys = {};
 window.addEventListener('keydown', e => {
+  if (state === 'entry') { entryKey(e); return; }
   keys[e.key] = true;
   if (e.key === ' ') { e.preventDefault(); launch(); }
   if (e.key === 'Escape') { if (state === 'paused') closeSettings(); else if (state === 'play' || state === 'ready') openSettings(); }
@@ -1021,6 +1090,151 @@ $('btnRecYes').onclick = () => {
   best = 0; try { localStorage.removeItem(BEST_KEY); localStorage.removeItem('ringbreak_best'); } catch (e) {}
   renderRecords();
 };
+
+// ===== オンラインランキング(DAY・WEEK、日本時間で区切る) =====
+const API = 'https://api.caprame.com';
+const RANK_TOP = 10;
+const NAME_KEY = 'caprame-ringbreak-name', DEV_KEY = 'caprame-ringbreak-dev';
+const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const LETTER_STEP = TAU / 16; // 舵輪をこれだけ回すと1文字進む
+let devId = '';
+try { devId = localStorage.getItem(DEV_KEY) || ''; } catch (e) {}
+if (!/^[a-z0-9-]{8,40}$/.test(devId)) {
+  devId = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)).toLowerCase();
+  try { localStorage.setItem(DEV_KEY, devId); } catch (e) {}
+}
+let entryName = ['A', 'A', 'A'], entrySlot = 0, entryAcc = 0, entrySending = false;
+try { const n = localStorage.getItem(NAME_KEY); if (/^[A-Z]{3}$/.test(n)) entryName = n.split(''); } catch (e) {}
+let lastRun = null, submitted = false;
+let rankData = null, rankStatus = 'none', rankTab = 'day', rankMine = null;
+
+async function api(method, body) {
+  const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const r = await fetch(API + '/scores', { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, signal: ctrl.signal, cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const err = new Error(j.error || 'http'); err.code = j.error || 'http'; throw err; }
+    return j;
+  } finally { clearTimeout(to); }
+}
+
+// ゲームオーバー画面: 登録すると何位に入るかを出す
+function overHint() {
+  const el = $('rEntryHint');
+  el.textContent = '';
+  if (!lastRun || lastRun.score <= 0) return;
+  const run = lastRun;
+  api('GET').then(d => {
+    if (state !== 'over' || submitted || lastRun !== run) return;
+    rankData = d; rankStatus = 'ok';
+    const t = p => { const r = d[p].entries.filter(e => e.score >= run.score).length + 1; return r <= RANK_TOP ? r + '位' : '圏外'; };
+    el.textContent = '登録すると DAY ' + t('day') + ' ・ WEEK ' + t('week');
+  }).catch(() => {});
+}
+
+// 名前入力
+function renderEntry() {
+  for (const c of document.querySelectorAll('.slot .ch')) {
+    const i = +c.dataset.slot;
+    c.textContent = entryName[i];
+    c.parentNode.classList.toggle('sel', i === entrySlot);
+  }
+}
+function openEntry() {
+  if (!lastRun || submitted) return;
+  state = 'entry'; entrySlot = 0; entryAcc = 0;
+  $('eScore').textContent = lastRun.score;
+  $('eErr').hidden = true;
+  renderEntry();
+  show('entry');
+}
+function shiftLetter(n) {
+  const i = ABC.indexOf(entryName[entrySlot]);
+  entryName[entrySlot] = ABC[((i + n) % 26 + 26) % 26];
+  renderEntry();
+  sfx('hit');
+}
+function moveSlot(n) { entrySlot = clamp(entrySlot + n, 0, 2); entryAcc = 0; renderEntry(); }
+function closeEntry() { state = 'over'; show('over'); }
+function entryKey(e) {
+  const k = e.key;
+  if (/^[a-zA-Z]$/.test(k)) { entryName[entrySlot] = k.toUpperCase(); if (entrySlot < 2) entrySlot++; renderEntry(); }
+  else if (k === 'ArrowUp') shiftLetter(1);
+  else if (k === 'ArrowDown') shiftLetter(-1);
+  else if (k === 'ArrowLeft' || k === 'Backspace') moveSlot(-1);
+  else if (k === 'ArrowRight' || k === ' ') moveSlot(1);
+  else if (k === 'Enter') sendEntry();
+  else if (k === 'Escape') closeEntry();
+  else return;
+  e.preventDefault();
+}
+async function sendEntry() {
+  if (entrySending || submitted || !lastRun) return;
+  entrySending = true;
+  $('btnEntryOk').disabled = true;
+  $('eErr').hidden = true;
+  const name = entryName.join('');
+  try {
+    const d = await api('POST', { name, ...lastRun, ver: VERSION, dev: devId });
+    submitted = true;
+    try { localStorage.setItem(NAME_KEY, name); } catch (e) {}
+    rankData = d; rankStatus = 'ok';
+    rankMine = { id: d.id, rank: d.rank };
+    $('btnEntry').hidden = true;
+    $('rEntryHint').textContent = 'ランキングに登録しました';
+    state = 'over';
+    openRank('over');
+  } catch (e) {
+    const msg = { name: '名前はA〜Zの3文字です', ng_name: 'その名前は使えません', too_fast: '少し待ってからもう一度送ってください', rejected: 'この記録は登録できませんでした' }[e.code];
+    $('eErr').textContent = msg || '通信できませんでした。もう一度お試しください';
+    $('eErr').hidden = false;
+  } finally {
+    entrySending = false;
+    $('btnEntryOk').disabled = false;
+  }
+}
+document.querySelector('#slots').addEventListener('click', e => {
+  const t = e.target;
+  if (t.dataset.up) { entrySlot = +t.dataset.up; shiftLetter(1); }
+  else if (t.dataset.dn) { entrySlot = +t.dataset.dn; shiftLetter(-1); }
+  else if (t.dataset.slot) { entrySlot = +t.dataset.slot; entryAcc = 0; renderEntry(); }
+});
+$('btnEntry').onclick = openEntry;
+$('btnEntryCancel').onclick = closeEntry;
+$('btnEntryOk').onclick = sendEntry;
+
+// ランキングの画面
+const RANK_SPAN = { day: '今日 0:00から(日本時間)・毎日0:00にリセット', week: '今週 月曜 0:00から(日本時間)・毎週月曜にリセット' };
+function renderRank() {
+  for (const b of document.querySelectorAll('[data-rp]')) b.classList.toggle('sel', b.dataset.rp === rankTab);
+  $('rankSpan').textContent = RANK_SPAN[rankTab];
+  $('rankMine').hidden = !rankMine;
+  if (rankMine) $('rankMine').innerHTML = '今回の記録 DAY <b>' + rankMine.rank.day + '位</b> ・ WEEK <b>' + rankMine.rank.week + '位</b>';
+  const list = rankStatus === 'ok' && rankData ? rankData[rankTab].entries : [];
+  $('rankList').innerHTML = list.map((e, i) =>
+    '<li' + (rankMine && e.id === rankMine.id ? ' class="me"' : '') + '><span class="no">' + (i + 1) + '</span><span class="nm">' + String(e.name).replace(/[^A-Z]/g, '') + '</span><span class="sc">' + (+e.score) + '</span><span class="meta">' + fmtTime(+e.time) + ' ・ LV ' + (+e.level) + '</span></li>'
+  ).join('');
+  const msg = rankStatus === 'loading' ? '読み込み中…' : rankStatus === 'error' ? 'ランキングを読み込めませんでした' : rankStatus === 'ok' && !list.length ? 'まだ記録がありません' : '';
+  $('rankMsg').textContent = msg;
+  $('rankMsg').hidden = !msg;
+}
+function loadRank() {
+  rankStatus = 'loading'; renderRank();
+  api('GET').then(d => { rankData = d; rankStatus = 'ok'; }).catch(() => { rankStatus = 'error'; }).finally(renderRank);
+}
+function openRank(from) {
+  if (from === 'home') rankMine = null;
+  $('rankBtnsHome').hidden = from !== 'home';
+  $('rankBtnsOver').hidden = from === 'home';
+  show('rank');
+  if (from === 'home') loadRank(); else renderRank();
+}
+for (const b of document.querySelectorAll('[data-rp]')) b.onclick = () => { rankTab = b.dataset.rp; renderRank(); };
+$('btnRank').onclick = () => openRank('home');
+$('btnRankBack').onclick = () => show('home');
+$('btnRankReload').onclick = loadRank;
+$('btnRankRetry').onclick = startGame;
+$('btnRankHome').onclick = () => { state = 'home'; show('home'); };
 $('btnRetry').onclick = startGame;
 $('btnHome').onclick = () => { state = 'home'; show('home'); };
 show('home');
