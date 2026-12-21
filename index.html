@@ -276,7 +276,10 @@ const CFG = {
   INTERVAL_DEC: 0.2,   // 1本生まれるごとに縮む秒数
   INTERVAL_MIN: 6,     // 間隔の最短
   PUSH_SPEED: 2,       // リングが押し出される速さ(本/秒)
-  HP_PER_MIN: 1,       // 1分ごとに新しいリングの硬さが上がる量
+  HP_PER_MIN: 1,       // 1分ごとに新しいリングの硬さが上がる量(ENDLESSのみ)
+  HARD_RATE: [0, 0.1, 0.15, 0.2], // STAGEで硬さ2のブロックが混ざる確率(ステージ1〜4)
+  HARD_ORBS: 2,        // STAGEで硬さ2のブロックを壊した時に出る経験値の粒の数
+  EMP_WALL_HP: 4,      // パルスコアの壁1枚の耐久
   DANGER_R: 142,       // ブロックがここに届いたら、残機1つで最外周を壊す(残機0ならゲームオーバー)
   // カプセル
   CAPSULE_RATE: 0.06,  // ブロックを壊した時にカプセルが出る確率(一斉破壊では出ない)
@@ -347,7 +350,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.0.1';
+const VERSION = 'v1.0.2';
 const BEST_KEY = 'caprame-ringbreak-best';
 const REC_KEY = 'caprame-ringbreak-records';
 const REC_MAX = 10;
@@ -542,10 +545,12 @@ function splitIfLong(s, list) {
 function newRing(slot, hp) {
   const n = 8, step = TAU / n, off = Math.random() * step;
   let list = [];
-  for (let k = 0; k < n; k++) list.push({ slot, ts: Math.max(slot, 0), a: off + k * step, step, hp, flash: 0 });
+  for (let k = 0; k < n; k++) { const h = typeof hp === 'function' ? hp() : hp; list.push({ slot, ts: Math.max(slot, 0), a: off + k * step, step, hp: h, hp0: h, flash: 0 }); }
   for (let s = 1; s <= Math.max(slot, 0); s++) list = splitIfLong(s, list);
   return list;
 }
+// STAGEのブロックの硬さ。基本は1で、ステージに応じた確率で2になる
+const stageHp = () => Math.random() < (CFG.HARD_RATE[stage - 1] || 0) ? 2 : 1;
 function spawnRing() {
   ringsSpawned++;
   sfx('ring');
@@ -557,7 +562,7 @@ function spawnRing() {
   for (const b of moved) (bySlot[b.ts] = bySlot[b.ts] || []).push(b);
   for (const s in bySlot) blocks.push(...splitIfLong(+s, bySlot[s]));
   // 中心から新しいリング
-  const hp = 1 + Math.floor(elapsed / 60) * CFG.HP_PER_MIN + (mode === 'stage' ? stage - 1 : 0);
+  const hp = mode === 'stage' ? stageHp : 1 + Math.floor(elapsed / 60) * CFG.HP_PER_MIN;
   for (const b of newRing(-1, hp)) { b.ts = 0; blocks.push(b); }
 }
 // 最外周のリング(押し出し先の段で数える)
@@ -631,13 +636,17 @@ function levelUp() {
   xp -= xpNext;
   level++;
   xpNext += CFG.XP_STEP;
-  state = 'levelup';
   sfx('lvup');
+  showPicks('LEVEL ' + level);
+}
+// 装備の3択を出す(レベルアップとボス撃破の報酬で共通)
+function showPicks(title) {
+  state = 'levelup';
   // 最大でない装備から3つ。足りなければ残機+1を混ぜる
   const pool = EQ_KEYS.filter(k => eq[k] < EQUIP[k].max).sort(() => Math.random() - 0.5);
   const picks = pool.slice(0, 3);
   while (picks.length < 3 && !picks.includes('life')) picks.push('life');
-  $('lvTitle').textContent = 'LEVEL ' + level;
+  $('lvTitle').textContent = title;
   $('cards').innerHTML = picks.map((k, i) => {
     if (k === 'life') return '<button class="card" data-k="life"><b>残機+1</b><span>残機を1つ増やす(最大' + CFG.MAX_LIVES + ')</span></button>';
     const d = EQUIP[k], nl = eq[k] + 1;
@@ -649,6 +658,7 @@ function pickEquip(k) {
   if (k === 'life') lives = Math.min(lives + 1, CFG.MAX_LIVES);
   else eq[k] = Math.min(eq[k] + 1, EQUIP[k].max);
   show(null);
+  if (rewardPending) { rewardPending = false; nextStage(); return; }
   if (xp >= xpNext) { state = 'play'; levelUp(); return; }
   resumeReady();
   checkBoss();
@@ -748,6 +758,7 @@ function breakBlock(b, fromBurst) {
   const [r0, r1] = blockR(b);
   const rm = Math.max((r0 + r1) / 2, 2);
   dropOrb(Math.cos(b.a) * rm, Math.sin(b.a) * rm);
+  if (mode === 'stage' && b.hp0 >= 2) for (let k = 1; k < CFG.HARD_ORBS; k++) { const da = (k % 2 ? 1 : -1) * 0.08 * Math.ceil(k / 2); dropOrb(Math.cos(b.a + da) * rm, Math.sin(b.a + da) * rm); }
   if (!fromBurst && Math.random() < CFG.CAPSULE_RATE) dropCapsule(Math.cos(b.a) * rm, Math.sin(b.a) * rm);
 }
 
@@ -1487,13 +1498,14 @@ const BOSS_NAME = { emp: 'パルスコア', block: 'モノリス', cores: 'ト�
 const KR = { W: 108, HR: 40 }; // クラーケン(中央): 頭を描く幅、頭の当たり判定の半径
 const TEN_N = 7, TEN_L = 12, TEN_R = 4, GRIP_T = 3; // 触手: 節の数・長さ・太さ、リングをつかんでいる秒数
 const EB_R = 4;
+let rewardPending = false; // ボス撃破の報酬を選んだら次のステージへ
 let mode = 'endless', stage = 1, stageReached = 1, phase = 'rings', boss = null, midOrder = [];
 let ebullets = [], warns = [], pulses = [], fx = [], invuln = 0, cut = null, banner = null, shake = 0, gearOpen = 0, clearTime = 0;
 let paddleSafe = Math.PI / 2; // 触手がリングをつかんでいる場所を、印のついたパドルは通れない
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function resetStageVars() {
-  stage = 1; stageReached = 1; phase = 'rings'; boss = null; clearTime = 0;
+  stage = 1; stageReached = 1; phase = 'rings'; boss = null; clearTime = 0; rewardPending = false;
   ebullets = []; warns = []; pulses = []; fx = []; invuln = 0; cut = null; banner = null; shake = 0; gearOpen = 0;
   midOrder = shuffle(['emp', 'block', 'cores']); // 中ボスの順番はランダム
 }
@@ -1525,10 +1537,12 @@ function startBossIntro() {
   state = 'cut';
   shake = 0.3;
 }
+// トライコアのコアの半径。壊れるたびに大きくなる(残り3つ:12、2つ:16、1つ:20)
+const coreR = b => [12, 16, 20][b.cores.filter(c => c.hp <= 0).length] || 20;
 function makeBoss(type) {
   const k = 1 + 0.5 * (stage - 1), kf = 1 + 0.25 * (stage - 1); // 出たステージで強くなる(体力・速さ)
   const b = { type, k, kf, t: 0, ft: 0, flash: 0, appear: 0, atk: 1.5, cyc: 0, rot: 0 };
-  if (type === 'emp') b.hp = b.max = 4 + stage; // コアに当てた回数で倒れる(ステージ1は5回)
+  if (type === 'emp') { b.hp = b.max = 4 + stage; b.walls = [0, 1, 2].map(() => ({ hp: CFG.EMP_WALL_HP, hit: 0 })); } // コアに当てた回数で倒れる(ステージ1は5回)。壁は1枚ずつ壊れる
   else if (type === 'block') { b.hp = b.max = Math.round(32 * k); b.nextDebris = 5 / 6; }
   else if (type === 'cores') {
     const h = Math.round(9 * k);
@@ -1571,7 +1585,7 @@ function updateBossAnim(dt) {
   else if (b.type === 'block') b.rot += 0.45 * b.kf * dt;
   else if (b.type === 'cores') {
     const dead = b.cores.filter(c => c.hp <= 0).length;
-    b.rot += 0.7 * b.kf * (1 + 0.7 * dead) * dt;
+    b.rot += 0.7 * b.kf * (1 + 0.35 * dead) * dt;
     b.cores.forEach((c, i) => { const a = b.rot + i * TAU / 3; c.x = Math.cos(a) * 48; c.y = Math.sin(a) * 48; });
   } else {
     b.rot += (b.hp < b.max * 0.5 ? 0.7 : 0.35) * dt; // 体力が半分を切ると速く回る
@@ -1745,12 +1759,21 @@ function bossCollide(ball) {
     if (Math.abs(d - SR) < 4 + CFG.BALL_R && d > 1e-6) {
       const phi = Math.atan2(ball.y, ball.x);
       for (let i = 0; i < 3; i++) {
-        if (Math.abs(wrap(phi - (b.rot + i * TAU / 3))) < 0.62) {
+        const w = b.walls[i];
+        if (w.hp > 0 && Math.abs(wrap(phi - (b.rot + i * TAU / 3))) < 0.62) {
           const nx = ball.x / d, ny = ball.y / d, out = d >= SR, rr = out ? SR + 4 + CFG.BALL_R : SR - 4 - CFG.BALL_R;
           ball.x = nx * rr; ball.y = ny * rr;
           const vn = ball.vx * nx + ball.vy * ny;
           if ((out && vn < 0) || (!out && vn > 0)) { ball.vx -= 2 * vn * nx; ball.vy -= 2 * vn * ny; }
-          b.shield = 0.1;
+          if ((ball.bcd || 0) <= 0) { // 1回の接触で何度も数えない
+            ball.bcd = 0.08;
+            w.hp--; w.hit = 0.1;
+            if (w.hp > 0) sfx('hit');
+            else {
+              sfx('brk'); shake = Math.max(shake, 0.15);
+              for (let j = -2; j <= 2; j++) { const a = b.rot + i * TAU / 3 + j * 0.25; sparks(Math.cos(a) * 34, Math.sin(a) * 34, 5, '#8a7dff', 110); }
+            }
+          }
           return;
         }
       }
@@ -1772,7 +1795,8 @@ function bossCollide(ball) {
     if (vn < 0) { ball.vx -= 2 * vn * nx; ball.vy -= 2 * vn * ny; }
     bossDamage(ball, ball.x, ball.y);
   } else if (b.type === 'cores') {
-    for (const c of b.cores) if (c.hp > 0 && bounceCircle(ball, c.x, c.y, 12)) { bossDamage(ball, c.x, c.y, c); return; }
+    const cr = coreR(b);
+    for (const c of b.cores) if (c.hp > 0 && bounceCircle(ball, c.x, c.y, cr)) { bossDamage(ball, c.x, c.y, c); return; }
   } else {
     for (const tn of b.ten) for (let j = 1; j < tn.pts.length; j++) if (bounceCircle(ball, tn.pts[j][0], tn.pts[j][1], TEN_R)) return;
     if (bounceCircle(ball, 0, b.y, KR.HR)) bossDamage(ball, ball.x, ball.y); // 頭のどこに当たってもダメージ
@@ -1797,7 +1821,7 @@ function nextStage() {
   if (stage >= 4) { stageReached = 5; clearTime = elapsed; gameOver('全ステージクリア'); return; }
   stage++; stageReached = stage;
   blocks = [];
-  for (let s = 0; s < CFG.START_RINGS; s++) blocks.push(...newRing(s, stage));
+  for (let s = 0; s < CFG.START_RINGS; s++) blocks.push(...newRing(s, stageHp));
   ringTimer = ringInterval();
   readyBall();
   showBanner('STAGE ' + stage, '', 1.6);
@@ -1833,7 +1857,11 @@ function updateCut(dt) {
       if (t > 0.7) boss.y -= dt * 300; // チェーンで巻き上げられて退場
     } else boss.appear = 1 - clamp(t / 0.8, 0, 1);
     if (Math.random() < dt * 14) { const [x, y] = bossCenter(); sparks(x + (Math.random() - 0.5) * 60, y + (Math.random() - 0.5) * 60, 4, '#ff7a45', 100); }
-    if (t >= cut.end) { cut = null; gearOpen = 0; nextStage(); }
+    if (t >= cut.end) {
+      cut = null; gearOpen = 0;
+      if (stage < 4) { rewardPending = true; showPicks('BOSS REWARD'); } // 中ボスを倒したら装備を1つ選んでから次へ
+      else nextStage();
+    }
   }
 }
 
@@ -1851,9 +1879,14 @@ function drawBoss(now) {
     ctx.strokeStyle = 'rgba(76,201,240,' + (0.25 + 0.2 * Math.sin(now / 120)) + ')'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(0, 0, 24 + 2 * Math.sin(now / 90), 0, TAU); ctx.stroke();
     ctx.lineWidth = 8; ctx.lineCap = 'butt';
-    ctx.strokeStyle = b.shield > 0 ? '#ffffff' : '#8a7dff';
-    for (let i = 0; i < 3; i++) { const c = b.rot + i * TAU / 3; ctx.beginPath(); ctx.arc(0, 0, 34, c - 0.62, c + 0.62); ctx.stroke(); }
-    if (b.shield > 0) b.shield -= 1 / 60;
+    const WALL_COL = ['#ff3b3b', '#ff7a45', '#c46bff', '#8a7dff']; // 残り耐久1〜4
+    for (let i = 0; i < 3; i++) {
+      const w = b.walls[i];
+      if (w.hp <= 0) continue;
+      ctx.strokeStyle = w.hit > 0 ? '#ffffff' : WALL_COL[clamp(w.hp - 1, 0, WALL_COL.length - 1)];
+      const c = b.rot + i * TAU / 3; ctx.beginPath(); ctx.arc(0, 0, 34, c - 0.62, c + 0.62); ctx.stroke();
+      if (w.hit > 0) w.hit -= 1 / 60;
+    }
   } else if (b.type === 'block') {
     ctx.save(); ctx.rotate(b.rot);
     ctx.fillStyle = hit ? '#ffffff' : '#262b37'; ctx.fillRect(-28, -28, 56, 56);
@@ -1867,8 +1900,8 @@ function drawBoss(now) {
     ctx.strokeStyle = 'rgba(76,201,240,0.5)'; ctx.lineWidth = 2;
     ctx.beginPath(); alive.forEach((c, i) => i ? ctx.lineTo(c.x, c.y) : ctx.moveTo(c.x, c.y)); if (alive.length > 2) ctx.closePath(); ctx.stroke();
     for (const c of alive) {
-      ctx.fillStyle = hit ? '#ffffff' : '#f72585'; ctx.beginPath(); ctx.arc(c.x, c.y, 12, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#ffd6e6'; ctx.beginPath(); ctx.arc(c.x, c.y, 4, 0, TAU); ctx.fill();
+      ctx.fillStyle = hit ? '#ffffff' : '#f72585'; ctx.beginPath(); ctx.arc(c.x, c.y, coreR(b), 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffd6e6'; ctx.beginPath(); ctx.arc(c.x, c.y, coreR(b) / 3, 0, TAU); ctx.fill();
     }
   } else {
     // チェーン(降りてくる時と退場の時)
