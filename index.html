@@ -339,7 +339,8 @@ const CFG = {
   WHEEL_SLOW: 1.5,     // これより遅くなったら一定の減速に切り替える(rad/秒)
   WHEEL_BRAKE: 8,      // 一定の減速の強さ(rad/秒²)
   // 経験値
-  ORB_R: 6,            // 経験値の粒の半径
+  ORB_R: 6,            // 経験値の粒を拾える判定の半径
+  ORB_DRAW: [4.5, 3.5], // 経験値の粒の見た目(ひし形の縦・横の半分の長さ)
   ORB_GRAVITY: 0.35,   // 粒にかかる重力(ボールの重力に対する倍率)
   XP_FIRST: 3,         // 最初のレベルアップに必要な経験値
   XP_STEP: 2,          // 必要経験値の増え方
@@ -387,7 +388,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.1.0';
+const VERSION = 'v1.1.1';
 const BEST_KEY = 'caprame-ringbreak-best';
 const REC_KEY = 'caprame-ringbreak-records';
 const REC_MAX = 10;
@@ -2327,7 +2328,17 @@ function draw(now) {
 
   // 経験値の粒
   ctx.fillStyle = '#7dffb0';
-  for (const o of orbs) { ctx.beginPath(); ctx.arc(o.x, o.y, CFG.ORB_R, 0, TAU); ctx.fill(); }
+  const [oh, ow] = CFG.ORB_DRAW;
+  for (const o of orbs) {
+    // 中心から外へ向いた縦長のひし形
+    const r = Math.hypot(o.x, o.y) || 1, ux = o.x / r, uy = o.y / r;
+    ctx.beginPath();
+    ctx.moveTo(o.x + ux * oh, o.y + uy * oh);
+    ctx.lineTo(o.x - uy * ow, o.y + ux * ow);
+    ctx.lineTo(o.x - ux * oh, o.y - uy * oh);
+    ctx.lineTo(o.x + uy * ow, o.y - ux * ow);
+    ctx.closePath(); ctx.fill();
+  }
 
   // カプセル
   for (const c of capsules) drawCapsule(c);
