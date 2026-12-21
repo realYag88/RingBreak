@@ -55,6 +55,9 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 <style>
 #btnSet{position:fixed;top:2px;right:4px;min-width:0;width:44px;height:44px;min-height:0;padding:0;border:0;background:transparent;display:none;align-items:center;justify-content:center;z-index:5}
 #btnSet.on{display:flex}
+#btnTro{position:fixed;top:2px;right:48px;min-width:0;width:44px;height:44px;min-height:0;padding:0;border:0;background:transparent;display:none;align-items:center;justify-content:center;z-index:5}
+#btnTro.on{display:flex}
+#btnTro svg{width:24px;height:24px}
 #btnSet svg{width:24px;height:24px}
 .setList{width:100%;max-width:340px;display:grid;gap:12px;text-align:left}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:14px;background:#151820;border:1px solid #2a2f3c}
@@ -68,6 +71,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .tog{border-radius:999px;border:1.5px solid #3a4050;min-width:72px}
 .tog.sel{background:var(--acc);border-color:var(--acc);color:#1a0d06}
 </style>
+<button id="btnTro" aria-label="トロフィー"><svg viewBox="0 0 24 24" fill="none" stroke="#ece8e1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5"/><path d="M12 14v4M8 20h8"/></svg></button>
 <button id="btnSet" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="#ece8e1"><circle cx="12" cy="12" r="8.5" stroke-width="3.6" stroke-dasharray="3.3 3.38"/><circle cx="12" cy="12" r="6" stroke-width="2.2"/><circle cx="12" cy="12" r="2.2" stroke-width="1.8"/></svg></button>
 
 <style>
@@ -180,11 +184,43 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
     <li>ブロックは一定時間で増え、赤い線に届くと残機が1つ減ります。</li>
     <li>経験値の粒を拾うとレベルアップして装備を1つ選べます。</li>
     <li>右上の歯車から、ギアの感度(1倍〜2倍)とギアのサイズ(標準・大きい舵輪)を変えられます。</li>
+    <li>右上のトロフィーから、達成した記録の一覧を見られます。</li>
   </ul>
   <ul class="howPage" id="howCaps" hidden></ul>
   <div class="dots"><i id="howDot0"></i><i id="howDot1"></i></div>
   <div class="btns"><button id="btnHowL">タイトルへ</button><button class="pri" id="btnHowR">次へ</button></div>
 </div>
+
+<style>
+/* トロフィー */
+#tro{justify-content:flex-start;padding-top:32px;gap:12px;background:rgba(8,9,12,.94)}
+#troCount{margin:-4px 0 0;font-size:14px;opacity:.8}
+#troCount b{color:#ffd166}
+#troList{width:100%;max-width:360px;display:grid;gap:6px;margin:0;padding:0;list-style:none;text-align:left}
+#troList h3{margin:8px 0 0;font-size:12px;letter-spacing:.12em;opacity:.55;font-weight:700}
+#troList li{display:grid;grid-template-columns:28px 1fr auto;gap:0 10px;align-items:center;padding:8px 12px;border-radius:14px;background:#151820;border:1px solid #2a2f3c}
+#troList li i{grid-row:span 2;width:28px;height:28px;border-radius:50%;border:2px solid #3a4050;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:14px;opacity:.5}
+#troList li b{font-size:16px;line-height:1.3;opacity:.55}
+#troList li span{font-size:12px;opacity:.6;grid-column:2}
+#troList li small{grid-row:1;grid-column:3;font-size:11px;opacity:.7;white-space:nowrap}
+#troList li.got{border-color:#6b5a26;background:#1c1912}
+#troList li.got i{border-color:#ffd166;background:#ffd166;color:#1a0d06;opacity:1}
+#troList li.got b{opacity:1;color:#ffd166}
+#tro .btns{max-width:360px}
+/* 取った時の表示 */
+#troToast{position:fixed;left:50%;top:52px;transform:translate(-50%,-8px);z-index:6;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;background:#1c1912;border:1.5px solid #ffd166;border-radius:999px;padding:6px 16px;font-size:14px;white-space:nowrap}
+#troToast.on{opacity:1;transform:translate(-50%,0)}
+#troToast b{color:#ffd166;letter-spacing:.08em;margin-right:8px}
+.recTro{display:flex;flex-wrap:wrap;gap:6px}
+.recTro span{font-size:12px;border:1px solid #ffd166;color:#ffd166;border-radius:999px;padding:1px 8px}
+</style>
+<div id="tro" class="screen">
+  <p class="big">TROPHY</p>
+  <p id="troCount"></p>
+  <ul id="troList"></ul>
+  <div class="btns"><button class="pri" id="btnTroBack">戻る</button></div>
+</div>
+<div id="troToast"></div>
 
 <div id="set" class="screen">
   <p class="big">設定</p>
@@ -245,6 +281,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
     <p class="recRank" id="rRank"></p>
     <div class="recSub" id="rSub"></div>
     <div class="recEq" id="rEq"></div>
+    <div class="recTro" id="rTro" hidden></div>
   </div>
   <div class="btns"><button id="btnEntry">ランキングに登録</button><button id="btnShare">共有</button></div>
   <p class="sub" id="rEntryHint"></p>
@@ -350,7 +387,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.0.2';
+const VERSION = 'v1.1.0';
 const BEST_KEY = 'caprame-ringbreak-best';
 const REC_KEY = 'caprame-ringbreak-records';
 const REC_MAX = 10;
@@ -490,7 +527,8 @@ const SFX = {
   miss:    () => tone(330, 0.4, 'sawtooth', 0.18, 70),
   barrier: () => tone(1500, 0.18, 'sine', 0.25, 900),
   over:    () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.22, 'triangle', 0.25, null, i * 0.16)),
-  tick:    () => noise(0.012, 4000, 0.12, 2, 'highpass')
+  tick:    () => noise(0.012, 4000, 0.12, 2, 'highpass'),
+  trophy:  () => [1046, 1318, 1568, 2093].forEach((f, i) => tone(f, 0.1, 'sine', 0.2, null, i * 0.05))
 };
 const SFX_GAP = { hit: 0.03, brk: 0.04, orb: 0.04, tick: 0.03 }; // 同じ音を続けて鳴らす最短の間隔(秒)
 function sfx(n) {
@@ -610,6 +648,7 @@ function startGame(m) {
   resetStageVars();
   audioInit();
   score = 0; lives = CFG.LIVES; elapsed = 0; blocksBroken = 0; capsTaken = 0;
+  resetRunTro();
   level = 1; xp = 0; xpNext = CFG.XP_FIRST;
   for (const k of EQ_KEYS) eq[k] = 0;
   paddleA = Math.PI / 2;
@@ -657,6 +696,7 @@ function showPicks(title) {
 function pickEquip(k) {
   if (k === 'life') lives = Math.min(lives + 1, CFG.MAX_LIVES);
   else eq[k] = Math.min(eq[k] + 1, EQUIP[k].max);
+  if (EQ_KEYS.every(q => eq[q] >= EQUIP[q].max)) unlock('fullEq');
   show(null);
   if (rewardPending) { rewardPending = false; nextStage(); return; }
   if (xp >= xpNext) { state = 'play'; levelUp(); return; }
@@ -755,6 +795,8 @@ function breakBlock(b, fromBurst) {
   score += 10;
   blocksBroken++;
   sfx('brk');
+  if (blocksBroken >= 1000) unlock('b1000');
+  if (totalBlocks() >= 10000) unlock('tb10000');
   const [r0, r1] = blockR(b);
   const rm = Math.max((r0 + r1) / 2, 2);
   dropOrb(Math.cos(b.a) * rm, Math.sin(b.a) * rm);
@@ -782,6 +824,8 @@ function takeCapsule(type, angle) {
   score += 5;
   capsTaken++;
   sfx('cap');
+  runCaps.add(type);
+  if (runCaps.size >= Object.keys(CAPSULES).length) unlock('allCaps');
   if (type === 'life') lives = Math.min(lives + 1, CFG.MAX_LIVES);
   else if (type === 'omni') omni = CFG.OMNI_TIME;
   else if (type === 'barrier') { if (barrier) score += CFG.BARRIER_DUP_SCORE; barrier = true; }
@@ -832,12 +876,18 @@ function triggerBurst(type, angle) {
       }
     }
   }
-  for (const [b, t] of targets) { if (bursts.some(x => x[0] === b)) continue; b.flash = t + 0.05; bursts.push([b, t]); }
+  const id = ++burstSeq; // カプセル1個で壊した数を数える
+  for (const [b, t] of targets) { if (bursts.some(x => x[0] === b)) continue; b.flash = t + 0.05; bursts.push([b, t, id]); }
 }
 function updateBursts(dt) {
   for (let i = bursts.length - 1; i >= 0; i--) {
     bursts[i][1] -= dt;
-    if (bursts[i][1] <= 0) { const b = bursts[i][0]; bursts.splice(i, 1); breakBlock(b, true); }
+    if (bursts[i][1] <= 0) {
+      const [b, , id] = bursts[i]; bursts.splice(i, 1);
+      const had = blocks.includes(b);
+      breakBlock(b, true);
+      if (had && id) { burstCnt[id] = (burstCnt[id] || 0) + 1; if (burstCnt[id] >= 20) unlock('burst20'); }
+    }
   }
 }
 function damage(b, n) {
@@ -970,7 +1020,7 @@ function updateRings(dt) {
   }
   if ((state === 'play' || state === 'ready') && outerMost >= CFG.DANGER_R) {
     // 残機を1つ使って最外周を壊す(経験値・スコアは出ない)
-    lives--;
+    lives--; stageLost++;
     missFlash = 0.35;
     sfx('miss');
     if (lives <= 0) { gameOver('リングが外周まで届きました'); return outerMost; }
@@ -984,7 +1034,7 @@ function updateRings(dt) {
 }
 
 function miss() {
-  lives--;
+  lives--; stageLost++;
   sfx('miss');
   missFlash = 0.35;
   if (lives <= 0) gameOver('残機がなくなりました');
@@ -1000,6 +1050,9 @@ function loadAd(id) {
 }
 function gameOver(why) {
   state = 'over';
+  troTick();
+  flushStats(true);
+  if (troStats.plays >= 50) unlock('plays50');
   captureBoard();
   sfx(mode === 'stage' && stageReached >= 5 ? 'lvup' : 'over');
   let isBest = mode === 'endless' && score > best;
@@ -1033,14 +1086,17 @@ function gameOver(why) {
   $('btnEntry').hidden = score <= 0;
   shareInfo = { score, time: elapsed, level, blocks: blocksBroken, caps: capsTaken, eqs, stamp: $('recVer').textContent, name: null, rank: null, label: mode === 'stage' ? stLabel : null };
   makeShare();
+  $('rTro').hidden = !runTro.length;
+  $('rTro').innerHTML = runTro.map(n => '<span>★ ' + n + '</span>').join('');
   show('over');
   overHint();
 }
 
 function show(id) {
-  for (const s of ['home', 'lvup', 'over', 'set', 'recs', 'rank', 'entry', 'how']) $(s).classList.toggle('on', s === id);
+  for (const s of ['home', 'lvup', 'over', 'set', 'recs', 'rank', 'entry', 'how', 'tro']) $(s).classList.toggle('on', s === id);
   if (id === 'home') $('bestTxt').innerHTML = best ? '<span>BEST</span><b>' + best + '</b>' : '';
   $('btnSet').classList.toggle('on', id === null || id === 'home');
+  $('btnTro').classList.toggle('on', id === 'home');
   if (id === 'home' || id === 'over') loadAd(id);
 }
 
@@ -1066,7 +1122,7 @@ function closeSettings() {
 }
 $('btnSet').onclick = openSettings;
 $('btnResume').onclick = closeSettings;
-$('btnQuit').onclick = () => { state = 'home'; prevState = 'home'; show('home'); };
+$('btnQuit').onclick = () => { if (prevState === 'play' || prevState === 'ready' || prevState === 'levelup') flushStats(false); state = 'home'; prevState = 'home'; show('home'); };
 for (const b of document.querySelectorAll('[data-gear]')) b.onclick = () => { settings.gear = b.dataset.gear; saveSettings(); layout(); refreshSettings(); };
 for (const b of document.querySelectorAll('[data-sens]')) b.onclick = () => { settings.sens = b.dataset.sens; saveSettings(); layout(); refreshSettings(); };
 $('tgSe').onclick = () => { settings.se = !settings.se; saveSettings(); refreshSettings(); setAudioSession(); audioInit(); };
@@ -1187,6 +1243,98 @@ $('btnRecYes').onclick = () => {
   renderRecords();
 };
 
+// ===== トロフィー(この端末のブラウザに保存。v1.1.0から数える) =====
+const TRO_KEY = 'caprame-ringbreak-trophies', TRO_STATS_KEY = 'caprame-ringbreak-stats';
+const TROPHIES = [
+  { id: 'firstBoss', g: 'STAGE', name: '初陣', desc: '中ボスを1体倒す' },
+  { id: 'threeBoss', g: 'STAGE', name: '三連撃破', desc: '1回のプレイで中ボスを3体倒す' },
+  { id: 'clear', g: 'STAGE', name: '深海の主', desc: 'STAGEをクリアする' },
+  { id: 'speedClear', g: 'STAGE', name: '速攻', desc: 'STAGEを10分以内にクリアする' },
+  { id: 'noLoss', g: 'STAGE', name: '無傷', desc: '1つのステージを、残機を減らさずに越える' },
+  { id: 'noHit', g: 'STAGE', name: '見切り', desc: 'ボス戦で一度も攻撃を受けずにボスを倒す' },
+  { id: 'quickBoss', g: 'STAGE', name: '瞬殺', desc: '中ボスを30秒以内に倒す' },
+  { id: 'lastLife', g: 'STAGE', name: '崖っぷち', desc: '残機が1の状態でボスを倒す' },
+  { id: 'e5', g: 'ENDLESS', name: '5分', desc: '5分生き残る' },
+  { id: 'e10', g: 'ENDLESS', name: '10分', desc: '10分生き残る' },
+  { id: 'e15', g: 'ENDLESS', name: '15分', desc: '15分生き残る' },
+  { id: 's10k', g: 'ENDLESS', name: '1万点', desc: 'スコア10000点を取る' },
+  { id: 's30k', g: 'ENDLESS', name: '3万点', desc: 'スコア30000点を取る' },
+  { id: 'allCaps', g: '共通', name: 'コンプリート', desc: '1回のプレイでカプセルを6種類すべて拾う' },
+  { id: 'fullEq', g: '共通', name: 'フル装備', desc: '1回のプレイで装備をすべて最大にする' },
+  { id: 'b1000', g: '共通', name: '破砕機', desc: '1回のプレイでブロックを1000個壊す' },
+  { id: 'burst20', g: '共通', name: '一網打尽', desc: '一斉破壊のカプセル1個で、ブロックを20個以上壊す' },
+  { id: 'plays50', g: '共通', name: '常連', desc: '通算50回遊ぶ' },
+  { id: 'tb10000', g: '共通', name: '解体屋', desc: '通算でブロックを10000個壊す' },
+  { id: 'ranker', g: '共通', name: 'ランカー', desc: 'オンラインランキング(DAY)でトップ10に入る' }
+];
+let troGot = {}, troStats = { plays: 0, blocks: 0 };
+try { troGot = JSON.parse(localStorage.getItem(TRO_KEY)) || {}; } catch (e) {}
+try { troStats = Object.assign(troStats, JSON.parse(localStorage.getItem(TRO_STATS_KEY)) || {}); } catch (e) {}
+// 1回のプレイの中で数えるもの
+let runCaps = new Set(), runTro = [], stageLost = 0, bossHurt = 0, burstSeq = 0, burstCnt = {}, flushedBlocks = 0;
+function resetRunTro() { runCaps = new Set(); runTro = []; stageLost = 0; bossHurt = 0; burstCnt = {}; flushedBlocks = 0; }
+let toastQ = [], toastT = null;
+function unlock(id) {
+  if (troGot[id]) return;
+  const t = TROPHIES.find(x => x.id === id);
+  if (!t) return;
+  const d = new Date(), p2 = n => String(n).padStart(2, '0');
+  troGot[id] = d.getFullYear() + '/' + p2(d.getMonth() + 1) + '/' + p2(d.getDate());
+  try { localStorage.setItem(TRO_KEY, JSON.stringify(troGot)); } catch (e) {}
+  runTro.push(t.name);
+  toastQ.push(t.name);
+  if (!toastT) nextToast();
+}
+function nextToast() {
+  const el = $('troToast');
+  if (!toastQ.length) { toastT = null; return; }
+  const name = toastQ.shift();
+  el.innerHTML = '<b>TROPHY</b>' + name;
+  el.classList.add('on');
+  sfx('trophy');
+  toastT = setTimeout(() => { el.classList.remove('on'); toastT = setTimeout(nextToast, 300); }, 2200);
+}
+// 通算ブロック数(このプレイでまだ保存していない分も足す)
+const totalBlocks = () => troStats.blocks + blocksBroken - flushedBlocks;
+function flushStats(played) {
+  troStats.blocks += blocksBroken - flushedBlocks;
+  flushedBlocks = blocksBroken;
+  if (played) troStats.plays++;
+  if (troStats.blocks >= 10000) unlock('tb10000');
+  try { localStorage.setItem(TRO_STATS_KEY, JSON.stringify(troStats)); } catch (e) {}
+}
+function troOnBossDown(b) {
+  if (mode !== 'stage') return;
+  if (b.type === 'kraken') { unlock('clear'); if (elapsed <= 600) unlock('speedClear'); }
+  else { unlock('firstBoss'); if (stage >= 3) unlock('threeBoss'); if (b.ft <= 30) unlock('quickBoss'); }
+  if (stageLost === 0) unlock('noLoss');
+  if (bossHurt === 0) unlock('noHit');
+  if (lives === 1) unlock('lastLife');
+}
+function troTick() {
+  if (mode !== 'endless') return;
+  if (elapsed >= 300) unlock('e5');
+  if (elapsed >= 600) unlock('e10');
+  if (elapsed >= 900) unlock('e15');
+  if (score >= 10000) unlock('s10k');
+  if (score >= 30000) unlock('s30k');
+}
+function renderTro() {
+  const n = TROPHIES.filter(t => troGot[t.id]).length;
+  $('troCount').innerHTML = '<b>' + n + '</b> / ' + TROPHIES.length;
+  let g = '', h = '';
+  for (const t of TROPHIES) {
+    if (t.g !== g) { g = t.g; h += '<h3>' + g + '</h3>'; }
+    const got = troGot[t.id];
+    h += '<li' + (got ? ' class="got"' : '') + '><i>' + (got ? '★' : '') + '</i><b>' + t.name + '</b>' + (got ? '<small>' + got + '</small>' : '') + '<span>' + t.desc + '</span></li>';
+  }
+  $('troList').innerHTML = h;
+}
+$('btnTro').onclick = () => { renderTro(); show('tro'); $('tro').scrollTop = 0; };
+$('btnTroBack').onclick = () => show('home');
+// 途中でタブを閉じても通算ブロック数を残す
+document.addEventListener('visibilitychange', () => { if (document.hidden && ['play', 'ready', 'paused', 'levelup', 'cut'].includes(state)) flushStats(false); });
+
 // ===== オンラインランキング(DAY・WEEK、日本時間で区切る) =====
 const API = 'https://api.caprame.com';
 const RANK_TOP = 10;
@@ -1277,6 +1425,7 @@ async function sendEntry() {
     try { localStorage.setItem(NAME_KEY, name); } catch (e) {}
     rankData[lastRun.mode] = d; rankStatus[lastRun.mode] = 'ok';
     rankMine = { id: d.id, rank: d.rank, mode: lastRun.mode };
+    if (d.rank && +d.rank.day >= 1 && +d.rank.day <= RANK_TOP) unlock('ranker');
     rankMode = lastRun.mode;
     if (shareInfo) { shareInfo.name = name; shareInfo.rank = d.rank; makeShare(); }
     $('btnEntry').hidden = true;
@@ -1526,6 +1675,7 @@ function checkBoss() {
 function startBossIntro() {
   phase = 'boss';
   lives = Math.max(lives, 3); // ボス戦の始めに残機を最低3まで回復
+  bossHurt = 0;
   const type = stage < 4 ? midOrder[stage - 1] : 'kraken';
   sfx('burst');
   for (const b of blocks) b.flash = 0.5;
@@ -1711,8 +1861,9 @@ function updateBossFight(dt) {
 }
 function playerHit() {
   if (invuln > 0 || state !== 'play') return;
+  bossHurt++;
   if (barrier) { barrier = false; barrierFlash = 0.4; sfx('barrier'); invuln = 0.8; return; } // バリアは敵の攻撃も1回防ぐ
-  lives--; missFlash = 0.35; shake = 0.25; sfx('miss'); invuln = 1.5;
+  lives--; stageLost++; missFlash = 0.35; shake = 0.25; sfx('miss'); invuln = 1.5;
   if (lives <= 0) gameOver('ボスの攻撃を受けました');
 }
 
@@ -1807,6 +1958,7 @@ function bossDown() {
   if (cut) return;
   const bonus = 1000 * stage + Math.max(0, Math.round(((b.type === 'kraken' ? 100 : 60) - b.ft) * 20));
   score += bonus;
+  troOnBossDown(b);
   lives = Math.min(lives + 2, CFG.MAX_LIVES); // ボスを倒したら残機+2
   ebullets = []; warns = []; pulses = [];
   sfx('burst'); sfx('lvup'); shake = 0.5;
@@ -1819,7 +1971,7 @@ function bossDown() {
 function nextStage() {
   boss = null; phase = 'rings';
   if (stage >= 4) { stageReached = 5; clearTime = elapsed; gameOver('全ステージクリア'); return; }
-  stage++; stageReached = stage;
+  stage++; stageReached = stage; stageLost = 0;
   blocks = [];
   for (let s = 0; s < CFG.START_RINGS; s++) blocks.push(...newRing(s, stageHp));
   ringTimer = ringInterval();
@@ -2326,6 +2478,7 @@ function frame(now) {
   if (state === 'ready') stickBall();
   if (state === 'play') {
     elapsed += dt;
+    troTick();
     const h = dt / CFG.SUBSTEPS;
     for (let i = 0; i < CFG.SUBSTEPS && state === 'play'; i++) step(h);
     if (state === 'play') updateBursts(dt);
