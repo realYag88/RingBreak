@@ -221,6 +221,8 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <div class="btns"><button class="pri" id="btnTroBack">戻る</button></div>
 </div>
 <div id="troToast"></div>
+<div id="testTag" hidden>TEST</div>
+<style>#testTag{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;font-size:11px;font-weight:700;letter-spacing:.15em;color:#1a0d06;background:#ff4d4d;border-radius:6px;padding:2px 8px}</style>
 
 <div id="set" class="screen">
   <p class="big">設定</p>
@@ -388,7 +390,14 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.1.1';
+const VERSION = 'v1.1.2';
+// テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
+const TEST = (() => {
+  try {
+    const t = { kraken: 'kraken', pulse: 'emp', monolith: 'block', tri: 'cores' }[new URLSearchParams(location.search).get('test')];
+    return t ? { type: t } : null;
+  } catch (e) { return null; }
+})();
 const BEST_KEY = 'caprame-ringbreak-best';
 const REC_KEY = 'caprame-ringbreak-records';
 const REC_MAX = 10;
@@ -658,7 +667,21 @@ function startGame(m) {
   for (let s = 0; s < CFG.START_RINGS; s++) blocks.push(...newRing(s, 1));
   show(null);
   readyBall();
+  if (TEST) { setupTest(); return; }
   if (mode === 'stage') showBanner('STAGE 1', '', 1.6);
+}
+// テストプレイの始まりの状態: ステージ4、Lv20、装備は19回分ランダムに強化、残機3
+function setupTest() {
+  mode = 'stage'; stage = 4; stageReached = 4;
+  level = 20; xp = 0; xpNext = CFG.XP_FIRST + CFG.XP_STEP * 19;
+  for (let i = 0; i < 19; i++) {
+    const ks = EQ_KEYS.filter(k => eq[k] < EQUIP[k].max);
+    if (!ks.length) break;
+    eq[ks[Math.floor(Math.random() * ks.length)]]++;
+  }
+  lives = 3;
+  blocks = [];
+  startBossIntro();
 }
 
 // ===== 経験値とレベル =====
@@ -1056,12 +1079,12 @@ function gameOver(why) {
   if (troStats.plays >= 50) unlock('plays50');
   captureBoard();
   sfx(mode === 'stage' && stageReached >= 5 ? 'lvup' : 'over');
-  let isBest = mode === 'endless' && score > best;
+  let isBest = !TEST && mode === 'endless' && score > best;
   if (isBest) { best = score; try { localStorage.setItem(BEST_KEY, best); } catch (e) {} }
   const d = new Date(), p2 = n => String(n).padStart(2, '0');
-  const stLabel = stageReached >= 5 ? 'ALL CLEAR' : 'STAGE ' + stageReached;
-  $('recVer').textContent = (mode === 'stage' ? stLabel : 'ENDLESS') + ' ・ ' + VERSION + ' ・ ' + d.getFullYear() + '/' + p2(d.getMonth() + 1) + '/' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
-  $('overWhy').textContent = mode !== 'stage' ? why : stageReached >= 5 ? '全ステージクリア！ クリアタイム ' + fmtTime(clearTime) : 'STAGE ' + stageReached + ' で' + why;
+  const stLabel = TEST ? (stageReached >= 5 ? 'BOSS DOWN' : 'BOSS TEST') : stageReached >= 5 ? 'ALL CLEAR' : 'STAGE ' + stageReached;
+  $('recVer').textContent = (TEST ? 'TEST ・ ' : '') + (mode === 'stage' ? stLabel : 'ENDLESS') + ' ・ ' + VERSION + ' ・ ' + d.getFullYear() + '/' + p2(d.getMonth() + 1) + '/' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  $('overWhy').textContent = TEST ? (stageReached >= 5 ? 'ボスを倒しました' : 'ボス戦で' + why) : mode !== 'stage' ? why : stageReached >= 5 ? '全ステージクリア！ クリアタイム ' + fmtTime(clearTime) : 'STAGE ' + stageReached + ' で' + why;
   $('rTime').textContent = fmtTime(elapsed);
   $('rLv').textContent = level;
   $('rScore').textContent = score;
@@ -1072,19 +1095,22 @@ function gameOver(why) {
   const rec = { score, time: Math.floor(elapsed), level, eq: { ...eq }, gear: settings.gear, date: d.getFullYear() + '/' + p2(d.getMonth() + 1) + '/' + p2(d.getDate()) };
   if (mode === 'stage') { rec.stage = stageReached; if (stageReached >= 5) rec.clear = Math.floor(clearTime); }
   const list = mode === 'stage' ? recordsStage : records;
-  list.push(rec);
-  list.sort(recCmp(mode));
-  list.splice(REC_MAX);
-  if (mode === 'stage') saveRecordsStage(); else saveRecords();
-  const rank = list.indexOf(rec) + 1;
-  if (mode === 'stage') isBest = rank === 1;
+  let rank = 0;
+  if (!TEST) {
+    list.push(rec);
+    list.sort(recCmp(mode));
+    list.splice(REC_MAX);
+    if (mode === 'stage') saveRecordsStage(); else saveRecords();
+    rank = list.indexOf(rec) + 1;
+    if (mode === 'stage') isBest = rank === 1;
+  }
   $('rBest').hidden = !isBest;
-  $('rRank').innerHTML = rank ? '自分の記録で <b>' + rank + '位</b>' : '自分の記録ではランク外';
+  $('rRank').innerHTML = TEST ? 'テストプレイ(記録は残りません)' : rank ? '自分の記録で <b>' + rank + '位</b>' : '自分の記録ではランク外';
   // オンラインランキングに送る内容
   lastRun = { score, time: Math.floor(elapsed), level, blocks: blocksBroken, caps: capsTaken, gear: settings.gear, mode };
   if (mode === 'stage') { lastRun.stage = stageReached; lastRun.clear_time = stageReached >= 5 ? Math.floor(clearTime) : null; }
   submitted = false;
-  $('btnEntry').hidden = score <= 0;
+  $('btnEntry').hidden = score <= 0 || !!TEST;
   shareInfo = { score, time: elapsed, level, blocks: blocksBroken, caps: capsTaken, eqs, stamp: $('recVer').textContent, name: null, rank: null, label: mode === 'stage' ? stLabel : null };
   makeShare();
   $('rTro').hidden = !runTro.length;
@@ -1276,7 +1302,7 @@ let runCaps = new Set(), runTro = [], stageLost = 0, bossHurt = 0, burstSeq = 0,
 function resetRunTro() { runCaps = new Set(); runTro = []; stageLost = 0; bossHurt = 0; burstCnt = {}; flushedBlocks = 0; }
 let toastQ = [], toastT = null;
 function unlock(id) {
-  if (troGot[id]) return;
+  if (TEST || troGot[id]) return;
   const t = TROPHIES.find(x => x.id === id);
   if (!t) return;
   const d = new Date(), p2 = n => String(n).padStart(2, '0');
@@ -1298,6 +1324,7 @@ function nextToast() {
 // 通算ブロック数(このプレイでまだ保存していない分も足す)
 const totalBlocks = () => troStats.blocks + blocksBroken - flushedBlocks;
 function flushStats(played) {
+  if (TEST) return;
   troStats.blocks += blocksBroken - flushedBlocks;
   flushedBlocks = blocksBroken;
   if (played) troStats.plays++;
@@ -1638,6 +1665,12 @@ $('btnHowR').onclick = () => { if (howPage === 1) show('home'); else { howPage =
 $('btnRetry').onclick = () => startGame(mode);
 $('btnHome').onclick = () => { state = 'home'; show('home'); };
 show('home');
+if (TEST) {
+  $('testTag').hidden = false;
+  // 自動で始めるので、最初に触った時に音を出せる状態にし直す
+  addEventListener('pointerdown', () => { unlocked = false; audioInit(); }, { once: true, capture: true });
+  setTimeout(() => startGame('stage'), 0);
+}
 
 // ===== STAGEモード(ステージ進行とボス戦) =====
 const KRAKEN_HEAD = {"w": 68, "h": 63, "eyeX": -0.07, "eyeY": 9.55, "data": "data:image/png;base64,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"};
@@ -1677,7 +1710,7 @@ function startBossIntro() {
   phase = 'boss';
   lives = Math.max(lives, 3); // ボス戦の始めに残機を最低3まで回復
   bossHurt = 0;
-  const type = stage < 4 ? midOrder[stage - 1] : 'kraken';
+  const type = TEST ? TEST.type : stage < 4 ? midOrder[stage - 1] : 'kraken';
   sfx('burst');
   for (const b of blocks) b.flash = 0.5;
   orbs = []; capsules = []; shots = []; bursts = []; ebullets = []; warns = []; pulses = [];
@@ -2012,6 +2045,7 @@ function updateCut(dt) {
     if (Math.random() < dt * 14) { const [x, y] = bossCenter(); sparks(x + (Math.random() - 0.5) * 60, y + (Math.random() - 0.5) * 60, 4, '#ff7a45', 100); }
     if (t >= cut.end) {
       cut = null; gearOpen = 0;
+      if (TEST) { stageReached = 5; clearTime = elapsed; gameOver('ボスを倒しました'); return; }
       if (stage < 4) { rewardPending = true; showPicks('BOSS REWARD'); } // 中ボスを倒したら装備を1つ選んでから次へ
       else nextStage();
     }
