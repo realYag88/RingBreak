@@ -415,11 +415,11 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.2.1';
+const VERSION = 'v1.3.0';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
-    const t = { kraken: 'kraken', pulse: 'emp', monolith: 'block', tri: 'cores' }[new URLSearchParams(location.search).get('test')];
+    const t = { kraken: 'kraken', pulse: 'emp', monolith: 'block', tri: 'cores', splitter: 'split', hive: 'hive', pendulum: 'pend', divider: 'div' }[new URLSearchParams(location.search).get('test')];
     return t ? { type: t } : null;
   } catch (e) { return null; }
 })();
@@ -1069,7 +1069,7 @@ function stepBall(ball, h) {
   }
 
   // ボス
-  if (boss && phase === 'boss') { ball.bcd = Math.max(0, (ball.bcd || 0) - h); bossCollide(ball); if (state !== 'play') return true; }
+  if (boss && phase === 'boss') { ball.bcd = Math.max(0, (ball.bcd || 0) - h); ball.hcd = Math.max(0, (ball.hcd || 0) - h); bossCollide(ball); if (state !== 'play') return true; }
 
   // パドル
   const r2 = Math.hypot(ball.x, ball.y);
@@ -1767,7 +1767,10 @@ const KRAKEN_HEAD = {"w": 68, "h": 63, "eyeX": -0.07, "eyeY": 9.55, "data": "dat
 const krakenImg = new Image();
 krakenImg.src = KRAKEN_HEAD.data;
 const STAGE_BG = [['#1d2030', '#101219'], ['#14262b', '#0b1518'], ['#241b33', '#110c1a'], ['#2e1719', '#160a0b']];
-const BOSS_NAME = { emp: 'パルスコア', block: 'モノリス', cores: 'トライコア', kraken: 'クラーケン' };
+const BOSS_NAME = { emp: 'パルスコア', block: 'モノリス', cores: 'トライコア', split: 'スプリッター', hive: 'ハイヴ', pend: 'ペンデュラム', div: 'ディバイダー', kraken: 'クラーケン' };
+const MID_BOSSES = ['emp', 'block', 'cores', 'split', 'hive', 'pend', 'div']; // 1回のプレイでこの中から3体
+const SPLIT_R = [0, 11, 17, 26], SPLIT_OR = [0, 74, 46, 0], SPLIT_COL = ['', '#ffd166', '#ff7a45', '#f72585']; // スプリッター: 大きさごとの半径・回る半径・色
+const HIVE_OR = 72, DRONE_R = 7, PEND_L = 112, DIV_OFF = 64; // ハイヴのドローンが回る半径・ドローンの半径 / 振り子の長さ / ディバイダーの本体と壁の距離
 const KR = { W: 108, HR: 40 }; // クラーケン(中央): 頭を描く幅、頭の当たり判定の半径
 const TEN_N = 7, TEN_L = 12, TEN_R = 4, GRIP_T = 3; // 触手: 節の数・長さ・太さ、リングをつかんでいる秒数
 const EB_R = 4;
@@ -1780,7 +1783,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 function resetStageVars() {
   stage = 1; stageReached = 1; phase = 'rings'; boss = null; clearTime = 0; rewardPending = false;
   ebullets = []; warns = []; pulses = []; fx = []; invuln = 0; cut = null; banner = null; shake = 0; gearOpen = 0;
-  midOrder = shuffle(['emp', 'block', 'cores']); // 中ボスの順番はランダム
+  midOrder = shuffle(MID_BOSSES.slice()).slice(0, 3); // 中ボスは7体から3体をランダムに
 }
 function showBanner(text, sub, t) { banner = { text, sub: sub || '', t: t || 1.6, max: t || 1.6 }; }
 function sparks(x, y, n, col, sp) {
@@ -1790,6 +1793,7 @@ function sparks(x, y, n, col, sp) {
   }
 }
 const easeOut = p => 1 - Math.pow(1 - p, 3);
+const easeInOut = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 
 // レベルがしきい値(5・10・15・20)に届いたらボス戦へ
 function checkBoss() {
@@ -1822,11 +1826,53 @@ function makeBoss(type) {
     const h = Math.round(9 * k);
     b.cores = [0, 1, 2].map(() => ({ hp: h, x: 0, y: 0 }));
     b.hp = b.max = h * 3;
+  } else if (type === 'split') {
+    // 当てると2つに割れる(大→中2→小4)。小を全部壊すと倒れる
+    b.php = stage >= 2 ? 2 : 1;
+    b.pieces = [{ s: 3, hp: b.php, a: 0, r: 0, x: 0, y: 0, hit: 0, dir: 1 }];
+    b.hp = b.max = 7 * b.php;
+  } else if (type === 'hive') {
+    // ドローンを全部落とすと殻が開き、その間だけ本体に当たる
+    b.hp = b.max = Math.round(7 * k);
+    b.nDr = 3 + stage; b.open = 0; b.shell = 0; hiveSpawn(b);
+  } else if (type === 'pend') {
+    // 振り子は壊せない。中心の軸が弱点
+    b.hp = b.max = Math.round(16 * k);
+    b.base = Math.PI / 2; b.sw = 0; b.armA = b.base; b.endHit = false;
+  } else if (type === 'div') {
+    // 盤面を貫く壁がゆっくり回る。本体は壁の片側にいて、ときどき反対側へ移る
+    b.hp = b.max = Math.round(10 * k);
+    b.rot = Math.PI / 2; b.side = 1; b.mv = 0; b.cx = 0; b.cy = 0;
   } else {
     b.hp = b.max = 100; b.y = -420;
     b.ten = [0, 1, 2, 3, 4, 5].map(i => ({ i, mode: 0, mt: 0, ext: 0, pts: [] }));
   }
   return b;
+}
+function hiveSpawn(b) {
+  b.drones = [];
+  for (let i = 0; i < b.nDr; i++) b.drones.push({ a: i * TAU / b.nDr, r: 0, x: 0, y: 0, lock: false });
+}
+// 線分(太さ r)で球を跳ね返す。当たったら true
+function bounceSeg(ball, x1, y1, x2, y2, r) {
+  const ex = x2 - x1, ey = y2 - y1, l2 = ex * ex + ey * ey || 1;
+  const t = clamp(((ball.x - x1) * ex + (ball.y - y1) * ey) / l2, 0, 1);
+  return bounceCircle(ball, x1 + ex * t, y1 + ey * t, r);
+}
+// 回った四角(中心 cx,cy、半分の幅 hw・高さ hh、角度 rot)で球を跳ね返す
+function bounceRect(ball, cx, cy, hw, hh, rot) {
+  const c = Math.cos(-rot), s = Math.sin(-rot), rx = ball.x - cx, ry = ball.y - cy;
+  const lx = rx * c - ry * s, ly = rx * s + ry * c;
+  const qx = clamp(lx, -hw, hw), qy = clamp(ly, -hh, hh);
+  let dx = lx - qx, dy = ly - qy, d = Math.hypot(dx, dy);
+  if (d >= CFG.BALL_R) return false;
+  if (d < 1e-6) { if (hw - Math.abs(lx) < hh - Math.abs(ly)) { dx = Math.sign(lx) || 1; dy = 0; } else { dx = 0; dy = Math.sign(ly) || 1; } d = 1; }
+  const nlx = dx / d, nly = dy / d, px = qx + nlx * CFG.BALL_R, py = qy + nly * CFG.BALL_R;
+  const c2 = Math.cos(rot), s2 = Math.sin(rot);
+  ball.x = cx + px * c2 - py * s2; ball.y = cy + px * s2 + py * c2;
+  const nx = nlx * c2 - nly * s2, ny = nlx * s2 + nly * c2, vn = ball.vx * nx + ball.vy * ny;
+  if (vn < 0) { ball.vx -= 2 * vn * nx; ball.vy -= 2 * vn * ny; }
+  return true;
 }
 const krEye = () => [KRAKEN_HEAD.eyeX * KR.W / KRAKEN_HEAD.w, boss.y + KRAKEN_HEAD.eyeY * KR.W / KRAKEN_HEAD.w];
 const krGrips = () => boss && boss.type === 'kraken' && phase === 'boss' ? boss.ten.filter(t => t.mode === 2) : [];
@@ -1861,6 +1907,29 @@ function updateBossAnim(dt) {
     const dead = b.cores.filter(c => c.hp <= 0).length;
     b.rot += 0.7 * b.kf * (1 + 0.35 * dead) * dt;
     b.cores.forEach((c, i) => { const a = b.rot + i * TAU / 3; c.x = Math.cos(a) * 48; c.y = Math.sin(a) * 48; });
+  } else if (b.type === 'split') {
+    for (const p of b.pieces) {
+      p.r += (SPLIT_OR[p.s] - p.r) * Math.min(1, dt * 3);
+      p.a += p.dir * (0.45 + 0.2 * (3 - p.s)) * b.kf * dt;
+      p.x = Math.cos(p.a) * p.r; p.y = Math.sin(p.a) * p.r;
+      if (p.hit > 0) p.hit -= dt;
+    }
+  } else if (b.type === 'hive') {
+    for (const d of b.drones) {
+      if (!d.lock) { d.a += 0.8 * b.kf * dt; d.r += (HIVE_OR - d.r) * Math.min(1, dt * 2.5); }
+      d.x = Math.cos(d.a) * d.r; d.y = Math.sin(d.a) * d.r;
+    }
+    b.shell += ((b.open > 0 ? 1 : 0) - b.shell) * Math.min(1, dt * 6);
+  } else if (b.type === 'pend') {
+    b.base += 0.12 * b.kf * dt; // 振る向きもゆっくり回る
+    b.sw += dt * TAU / (3.6 / b.kf);
+    b.armA = b.base + Math.PI / 2 * clamp(Math.sin(b.sw) * 1.25, -1, 1); // 端で少し止まる
+  } else if (b.type === 'div') {
+    b.rot += 0.2 * b.kf * dt;
+    let off = b.side * DIV_OFF;
+    if (b.mv > 0) off = b.side * DIV_OFF * (1 - 2 * easeInOut(1 - b.mv / 0.5)); // 反対側へ移る途中
+    const pa = b.rot + Math.PI / 2;
+    b.cx = Math.cos(pa) * off; b.cy = Math.sin(pa) * off;
   } else {
     b.rot += (b.hp < b.max * 0.5 ? 0.7 : 0.35) * dt; // 体力が半分を切ると速く回る
     for (const tn of b.ten) {
@@ -1932,6 +2001,30 @@ function bossAttack(b) {
   if (b.type === 'emp') { if (b.cyc % 3 === 2) pulseAttack(); else aimed(0, 0, b.kf > 1.3 ? 2 : 1, 0.22, 150 * b.kf); }
   else if (b.type === 'block') aimed(0, 0, 1, 0, 150 * b.kf);
   else if (b.type === 'cores') { const alive = b.cores.filter(c => c.hp > 0); const c = alive[Math.floor(Math.random() * alive.length)]; if (c) aimed(c.x, c.y, 1, 0, 150 * b.kf); }
+  else if (b.type === 'split') { const p = b.pieces[Math.floor(Math.random() * b.pieces.length)]; if (p) aimed(p.x, p.y, 1, 0, 140 * b.kf); }
+  else if (b.type === 'hive') {
+    // ドローンが1機、予告してからパドルへ突っ込む
+    const free = b.drones.filter(d => !d.lock);
+    if (!free.length || b.open > 0) return;
+    const d = free[Math.floor(Math.random() * free.length)];
+    d.lock = true;
+    const tx = Math.cos(paddleA) * CFG.PADDLE_R, ty = Math.sin(paddleA) * CFG.PADDLE_R, a = Math.atan2(ty - d.y, tx - d.x), spd = 150 * b.kf;
+    warns.push({ kind: 'line', ox: d.x, oy: d.y, a, t: 0.8, max: 0.8, fire: () => {
+      if (!boss || !b.drones.includes(d)) return;
+      b.drones.splice(b.drones.indexOf(d), 1);
+      ebullets.push({ x: d.x, y: d.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, drone: true });
+    } });
+  }
+  else if (b.type === 'pend') { /* 攻撃は振り子が端に来た時だけ(updateBossFight) */ }
+  else if (b.type === 'div') {
+    // 予告してから壁の反対側へ移り、移った先から弾を2発
+    b.ghost = 0.8;
+    warns.push({ kind: 'none', t: 0.8, max: 0.8, fire: () => {
+      if (!boss || b.hp <= 0) return;
+      b.mv = 0.5; b.ghost = 0;
+      b.pendingShot = 0.5;
+    } });
+  }
   else {
     const low = b.hp < b.max * 0.6;
     if (b.cyc % 2 === 0) aimed(0, b.y, low ? 3 : 1, 0.2, 170);
@@ -1942,6 +2035,10 @@ function attackInterval(b) {
   if (b.type === 'emp') return 2.6 / b.kf;
   if (b.type === 'block') return 3.0 / b.kf;
   if (b.type === 'cores') return 2.4 / b.kf;
+  if (b.type === 'split') return 2.6 / b.kf;
+  if (b.type === 'hive') return 2.0 / b.kf;
+  if (b.type === 'pend') return 99;
+  if (b.type === 'div') return 3.4 / b.kf;
   return b.hp < b.max * 0.5 ? 1.7 : 2.3;
 }
 function updateBossFight(dt) {
@@ -1949,6 +2046,25 @@ function updateBossFight(dt) {
   b.ft += dt;
   b.atk -= dt;
   if (b.atk <= 0) { bossAttack(b); b.cyc++; b.atk = attackInterval(b); }
+  if (b.type === 'hive') {
+    if (b.open > 0) { b.open -= dt; if (b.open <= 0) { hiveSpawn(b); sfx('ring'); } }
+    else if (!b.drones.length) { b.open = 4; sfx('burst'); } // ドローンがいなくなったら殻が4秒開く
+  } else if (b.type === 'pend') {
+    const sv = Math.sin(b.sw);
+    if (Math.abs(sv) > 0.97 && !b.endHit) {
+      // 振り子が端に来たら、重りから破片が2つ外へ飛ぶ
+      b.endHit = true;
+      const hx = Math.cos(b.armA) * PEND_L, hy = Math.sin(b.armA) * PEND_L, spd = 120 * b.kf;
+      for (const da of [-0.35, 0.35]) {
+        const a = b.armA + da;
+        warns.push({ kind: 'line', ox: hx, oy: hy, a, t: 0.8, max: 0.8, fire: () => ebullets.push({ x: hx, y: hy, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, sq: true }) });
+      }
+    } else if (Math.abs(sv) < 0.5) b.endHit = false;
+  } else if (b.type === 'div') {
+    if (b.ghost > 0) b.ghost -= dt;
+    if (b.mv > 0) { b.mv -= dt; if (b.mv <= 0) { b.mv = 0; b.side = -b.side; } }
+    if (b.pendingShot > 0) { b.pendingShot -= dt; if (b.pendingShot <= 0) aimed(b.cx, b.cy, 2, 0.3, 130 * b.kf); }
+  }
   for (let i = warns.length - 1; i >= 0; i--) {
     const w = warns[i];
     w.t -= dt;
@@ -2010,7 +2126,8 @@ function bossDamage(ball, x, y, core) {
   if (b.type === 'emp') d = 1;
   b.flash = 0.1; score += 5; sfx('hit');
   sparks(x, y, 6, '#ffd166', 90);
-  if (core) {
+  if (b.type === 'split') splitPiece(b, core, d);
+  else if (core) {
     core.hp -= d;
     if (core.hp <= 0) { sfx('brk'); sparks(core.x, core.y, 16, '#f72585', 120); }
     b.hp = b.cores.reduce((s, c) => s + Math.max(0, c.hp), 0);
@@ -2025,6 +2142,17 @@ function bossDamage(ball, x, y, core) {
     }
   }
   if (b.hp <= 0) bossDown();
+}
+function splitPiece(b, p, d) {
+  if (!p) return;
+  const used = Math.min(d, p.hp);
+  p.hp -= used; b.hp -= used; p.hit = 0.12;
+  if (p.hp > 0) return;
+  sfx('brk'); sparks(p.x, p.y, 12, SPLIT_COL[p.s], 110); shake = Math.max(shake, 0.1);
+  b.pieces.splice(b.pieces.indexOf(p), 1);
+  const base = p.r > 1 ? p.a : Math.random() * TAU;
+  if (p.s > 1) for (const sg of [-1, 1]) b.pieces.push({ s: p.s - 1, hp: b.php, a: base + sg * 0.5, r: p.r, x: p.x, y: p.y, hit: 0, dir: sg });
+  if (!b.pieces.length) b.hp = 0;
 }
 function bossCollide(ball) {
   const b = boss;
@@ -2072,6 +2200,34 @@ function bossCollide(ball) {
   } else if (b.type === 'cores') {
     const cr = coreR(b);
     for (const c of b.cores) if (c.hp > 0 && bounceCircle(ball, c.x, c.y, cr)) { bossDamage(ball, c.x, c.y, c); return; }
+  } else if (b.type === 'split') {
+    for (const p of b.pieces) if (bounceCircle(ball, p.x, p.y, SPLIT_R[p.s])) { bossDamage(ball, p.x, p.y, p); return; }
+  } else if (b.type === 'hive') {
+    for (const d of b.drones) if (bounceCircle(ball, d.x, d.y, DRONE_R)) {
+      b.drones.splice(b.drones.indexOf(d), 1);
+      score += 20; sfx('brk'); sparks(d.x, d.y, 10, '#ffd166', 100);
+      return;
+    }
+    if (b.shell < 0.5) { if (bounceCircle(ball, 0, 0, 26)) { sfx('tick'); sparks(ball.x, ball.y, 3, '#8b93a7', 60); } } // 殻が閉じている間は当たらない
+    else if (bounceCircle(ball, 0, 0, 16)) bossDamage(ball, ball.x, ball.y);
+  } else if (b.type === 'pend') {
+    const ax = Math.cos(b.armA), ay = Math.sin(b.armA);
+    // 振り子(壊せない)。当たると強く弾き返される
+    let hitArm = bounceRect(ball, ax * PEND_L, ay * PEND_L, 14, 22, b.armA) || bounceSeg(ball, ax * 18, ay * 18, ax * PEND_L, ay * PEND_L, 5);
+    if (hitArm) {
+      if ((ball.hcd || 0) <= 0) {
+        ball.hcd = 0.25;
+        const v = Math.hypot(ball.vx, ball.vy) || 1, nv = Math.min(CFG.SPEED * 1.6, Math.max(v * 1.3, CFG.SPEED * 1.35));
+        ball.vx *= nv / v; ball.vy *= nv / v;
+        sfx('tick'); sparks(ball.x, ball.y, 5, '#c9ced8', 120);
+      }
+      return;
+    }
+    if (bounceCircle(ball, 0, 0, 16)) bossDamage(ball, ball.x, ball.y);
+  } else if (b.type === 'div') {
+    const wx = Math.cos(b.rot) * (CFG.R + 10), wy = Math.sin(b.rot) * (CFG.R + 10);
+    if (bounceSeg(ball, -wx, -wy, wx, wy, 4)) return; // 壁は越えられない(パドルは通れる)
+    if (bounceCircle(ball, b.cx, b.cy, 16)) bossDamage(ball, b.cx, b.cy);
   } else {
     for (const tn of b.ten) for (let j = 1; j < tn.pts.length; j++) if (bounceCircle(ball, tn.pts[j][0], tn.pts[j][1], TEN_R)) return;
     if (bounceCircle(ball, 0, b.y, KR.HR)) bossDamage(ball, ball.x, ball.y); // 頭のどこに当たってもダメージ
@@ -2180,6 +2336,81 @@ function drawBoss(now) {
       ctx.fillStyle = hit ? '#ffffff' : '#f72585'; ctx.beginPath(); ctx.arc(c.x, c.y, coreR(b), 0, TAU); ctx.fill();
       ctx.fillStyle = '#ffd6e6'; ctx.beginPath(); ctx.arc(c.x, c.y, coreR(b) / 3, 0, TAU); ctx.fill();
     }
+  } else if (b.type === 'split') {
+    for (const p of b.pieces) {
+      const r = SPLIT_R[p.s];
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a * 2 + p.s);
+      ctx.fillStyle = p.hit > 0 || hit && p.hit > 0 ? '#ffffff' : SPLIT_COL[p.s];
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) { const a = i * TAU / 6, rr = r * (i % 2 ? 0.86 : 1); i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.arc(-r * 0.25, -r * 0.25, r * 0.3, 0, TAU); ctx.fill();
+      if (p.hp < b.php) { ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-r * 0.6, -r * 0.1); ctx.lineTo(0, r * 0.15); ctx.lineTo(r * 0.5, -r * 0.3); ctx.stroke(); } // ひび
+      ctx.restore();
+    }
+  } else if (b.type === 'hive') {
+    // 本体(殻が開いた時だけ見える弱点)
+    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 18);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, hit ? '#ffffff' : '#ffd166'); g.addColorStop(1, '#8a5a12');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.fill();
+    // 六角の殻(開くと外へずれる)
+    const o = b.shell * 12;
+    for (let i = 0; i < 6; i++) {
+      const a = b.t * 0.3 + i * TAU / 6, cx = Math.cos(a) * (19 + o), cy = Math.sin(a) * (19 + o);
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(a + Math.PI / 2);
+      ctx.fillStyle = '#3a3324'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-11, -4); ctx.lineTo(11, -4); ctx.lineTo(8, 5); ctx.lineTo(-8, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    if (b.open > 0) { ctx.fillStyle = '#ffd166'; ctx.font = '700 12px "Chakra Petch", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(Math.ceil(b.open), 0, -44); }
+    // ドローン
+    for (const d of b.drones) {
+      ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.a + Math.PI / 2);
+      ctx.fillStyle = d.lock ? '#ff4d4d' : '#ffd166';
+      ctx.beginPath(); ctx.moveTo(0, -DRONE_R); ctx.lineTo(DRONE_R, DRONE_R * 0.7); ctx.lineTo(0, DRONE_R * 0.3); ctx.lineTo(-DRONE_R, DRONE_R * 0.7); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.4 + 0.4 * Math.sin(now / 60 + d.a * 5)) + ')'; ctx.fillRect(-1.5, -1.5, 3, 3);
+      ctx.restore();
+    }
+  } else if (b.type === 'pend') {
+    // 振り子(壊せない鉄の塊): 黒い鉄骨に警告の縞、ボルト留めの重り
+    const L = PEND_L;
+    ctx.save(); ctx.rotate(b.armA);
+    ctx.fillStyle = '#0c0c10'; ctx.fillRect(14, -7, L - 14, 14);
+    ctx.fillStyle = '#2b2f38'; ctx.fillRect(16, -5, L - 18, 10);
+    ctx.fillStyle = '#4a505c'; ctx.fillRect(16, -5, L - 18, 2);
+    for (let x = 26; x < L - 18; x += 18) { ctx.fillStyle = '#6b7180'; ctx.beginPath(); ctx.arc(x, 0, 1.6, 0, TAU); ctx.fill(); }
+    // 重り
+    ctx.translate(L, 0);
+    ctx.fillStyle = '#0c0c10'; ctx.fillRect(-16, -24, 32, 48);
+    ctx.fillStyle = '#3a3f4a'; ctx.fillRect(-14, -22, 28, 44);
+    ctx.save(); ctx.beginPath(); ctx.rect(-14, -8, 28, 16); ctx.clip();
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(-14, -8, 28, 16);
+    ctx.fillStyle = '#1a1a1a'; for (let x = -30; x < 30; x += 10) { ctx.beginPath(); ctx.moveTo(x, -8); ctx.lineTo(x + 5, -8); ctx.lineTo(x + 21, 8); ctx.lineTo(x + 16, 8); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+    ctx.fillStyle = '#8b93a7'; for (const [x, y] of [[-9, -17], [9, -17], [-9, 17], [9, 17]]) { ctx.beginPath(); ctx.arc(x, y, 2.2, 0, TAU); ctx.fill(); }
+    ctx.restore();
+    // 中心の軸(弱点)
+    ctx.fillStyle = '#0c0c10'; ctx.beginPath(); ctx.arc(0, 0, 21, 0, TAU); ctx.fill();
+    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 16);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, hit ? '#ffffff' : '#4cc9f0'); g.addColorStop(1, '#1b6f8a');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.fill();
+  } else if (b.type === 'div') {
+    // 盤面を貫く壁(描くのは盤面の縁まで)
+    const wx = Math.cos(b.rot) * (CFG.R - 2), wy = Math.sin(b.rot) * (CFG.R - 2);
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = '#0c0c10'; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(-wx, -wy); ctx.lineTo(wx, wy); ctx.stroke();
+    ctx.strokeStyle = '#3a3f4a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-wx, -wy); ctx.lineTo(wx, wy); ctx.stroke();
+    ctx.strokeStyle = 'rgba(196,107,255,' + (0.5 + 0.3 * Math.sin(now / 150)) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-wx, -wy); ctx.lineTo(wx, wy); ctx.stroke();
+    // 移る先の予告
+    if (b.ghost > 0) {
+      ctx.strokeStyle = 'rgba(255,77,77,' + (0.4 + 0.4 * Math.abs(Math.sin(now / 70))) + ')'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.arc(-b.cx, -b.cy, 16, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    }
+    const g = ctx.createRadialGradient(b.cx, b.cy, 2, b.cx, b.cy, 18);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, hit ? '#ffffff' : '#c46bff'); g.addColorStop(1, '#4b2370');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.cx, b.cy, 16, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(196,107,255,0.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.cx, b.cy, 21 + 2 * Math.sin(now / 90), 0, TAU); ctx.stroke();
   } else {
     // チェーン(降りてくる時と退場の時)
     if (cut) {
@@ -2245,6 +2476,7 @@ function drawStageFx(now) {
   // 敵の弾
   for (const e of ebullets) {
     if (e.sq) { ctx.fillStyle = '#ff7a45'; ctx.fillRect(e.x - 4, e.y - 4, 8, 8); continue; }
+    if (e.drone) { ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(Math.atan2(e.vy, e.vx) + Math.PI / 2); ctx.fillStyle = '#ff4d4d'; ctx.beginPath(); ctx.moveTo(0, -DRONE_R); ctx.lineTo(DRONE_R, DRONE_R * 0.7); ctx.lineTo(0, DRONE_R * 0.3); ctx.lineTo(-DRONE_R, DRONE_R * 0.7); ctx.closePath(); ctx.fill(); ctx.restore(); continue; }
     ctx.fillStyle = '#ff4d4d'; ctx.beginPath(); ctx.arc(e.x, e.y, EB_R + 1, 0, TAU); ctx.fill();
     ctx.fillStyle = '#ffe0e0'; ctx.beginPath(); ctx.arc(e.x, e.y, 1.8, 0, TAU); ctx.fill();
   }
