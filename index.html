@@ -238,7 +238,22 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 
 <style>
 #lvup{gap:12px}
-#cards{display:flex;flex-direction:column;gap:10px;width:100%;max-width:360px}
+#cards{display:grid;grid-auto-rows:1fr;gap:10px;width:100%;max-width:360px} /* 3枚を同じ高さに */
+.card{align-content:center}
+.card.chosen{border-color:var(--acc);cursor:default}
+#eqBox{width:100%;max-width:360px;display:grid;gap:6px;margin-top:4px}
+#eqBox p{margin:0;font-size:12px;letter-spacing:.1em;opacity:.6;text-align:left}
+#eqSlots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.eslot{min-width:0;min-height:64px;padding:8px 4px;border-radius:12px;border:1.5px solid #3a4050;background:#151820;display:grid;gap:1px;justify-items:center;align-content:center;font-weight:500;color:#ece8e1;cursor:default}
+.eslot b{font-size:15px}
+.eslot span{font-size:12px;opacity:.7}
+.eslot i{font-style:normal;font-size:9px;letter-spacing:2px;color:var(--acc)}
+.eslot.empty{border-style:dashed;background:transparent;opacity:.45;font-size:13px}
+.eslot.up{border-color:var(--acc);box-shadow:0 0 10px rgba(255,122,69,.35)}
+.eslot.drop{border-color:#ff4d4d;cursor:pointer;animation:dropPulse 1s ease-in-out infinite}
+.eslot.drop span{color:#ff8a8a;opacity:1}
+@keyframes dropPulse{50%{box-shadow:0 0 12px rgba(255,77,77,.55)}}
+@media (max-height:600px){#lvup{gap:8px;padding-top:12px;padding-bottom:12px}#lvup .big{font-size:34px}.card{padding:8px 14px;font-size:13px}.card b{font-size:16px}.eslot{min-height:54px;padding:5px 4px}}
 .card{border-radius:16px;text-align:left;padding:12px 16px;min-width:0;width:100%;display:grid;gap:2px;font-size:15px;font-weight:500;border:1.5px solid #3a4050;background:#151820}
 .card b{font-size:18px;color:var(--acc)}
 .card b em{font-style:normal;font-size:11px;font-weight:700;color:#1a0d06;background:#ffd166;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:3px}
@@ -251,6 +266,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <p class="big" id="lvTitle">LEVEL UP</p>
   <p class="sub" id="lvSub">装備を1つ選んでください</p>
   <div id="cards"></div>
+  <div id="eqBox" hidden><p>今の装備</p><div id="eqSlots"></div></div>
 </div>
 
 <style>
@@ -399,7 +415,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.2.0';
+const VERSION = 'v1.2.1';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -747,7 +763,22 @@ function showPicks(title) {
   renderPicks();
   show('lvup');
 }
+// ENDLESS: 今の装備を3つの枠で表示する(空きは点線)。drop に新しい装備を渡すと、外す装備を選ぶボタンになる
+function renderSlots(drop) {
+  $('eqBox').hidden = mode !== 'endless';
+  if (mode !== 'endless') return;
+  const own = owned(), html = [];
+  for (let i = 0; i < CFG.EQ_SLOTS; i++) {
+    const k = own[i];
+    if (!k) { html.push('<div class="eslot empty">空き</div>'); continue; }
+    const d = EQUIP[k], dots = '●'.repeat(eq[k]) + '○'.repeat(d.max - eq[k]);
+    if (drop) html.push('<button class="eslot drop" data-drop="' + k + '" data-new="' + drop + '"><b>' + d.short + ' Lv' + eq[k] + '</b><i>' + dots + '</i><span>外す</span></button>');
+    else html.push('<div class="eslot' + (curPicks.includes(k) ? ' up' : '') + '"><b>' + d.short + ' Lv' + eq[k] + '</b><i>' + dots + '</i></div>');
+  }
+  $('eqSlots').innerHTML = html.join('');
+}
 function renderPicks() {
+  renderSlots();
   $('lvSub').textContent = slotsFull() ? '装備を1つ選んでください(持てるのは' + CFG.EQ_SLOTS + '種類まで)' : '装備を1つ選んでください';
   $('cards').innerHTML = curPicks.map(k => {
     if (k === 'life') return '<button class="card" data-k="life"><b>残機+1</b><span>残機を1つ増やす(最大' + CFG.MAX_LIVES + ')</span></button>';
@@ -760,9 +791,11 @@ function renderPicks() {
 let swapAt = 0;
 function renderSwap(k) {
   swapAt = performance.now(); // 続けてタップしても、すぐ下の装備を外さないようにする
-  $('lvSub').textContent = EQUIP[k].name + 'と入れ替える装備を選んでください(外した装備はレベル0に戻ります)';
-  $('cards').innerHTML = owned().map(q => '<button class="card" data-drop="' + q + '" data-new="' + k + '"><b>' + EQUIP[q].name + ' Lv' + eq[q] + ' を外す</b><span>' + EQUIP[q].desc(eq[q]) + '</span></button>').join('')
+  $('lvSub').textContent = '外す装備を下から選んでください(外した装備はレベル0に戻ります)';
+  const d = EQUIP[k];
+  $('cards').innerHTML = '<div class="card chosen"><b>' + d.name + ' Lv1 <em>入れ替え</em></b><span>' + d.desc(1) + '</span></div>'
     + '<button class="card back" data-cancel="1"><b>やめる</b><span>選び直す</span></button>';
+  renderSlots(k);
 }
 function pickEquip(k) {
   if (k === 'life') lives = Math.min(lives + 1, CFG.MAX_LIVES);
@@ -786,8 +819,13 @@ $('cards').addEventListener('click', e => {
   const b = e.target.closest('.card');
   if (!b) return;
   if (b.dataset.cancel) { renderPicks(); return; }
-  if (b.dataset.drop) { if (performance.now() - swapAt < 300) return; eq[b.dataset.drop] = 0; pickEquip(b.dataset.new); return; }
-  pickEquip(b.dataset.k);
+  if (b.dataset.k) pickEquip(b.dataset.k);
+});
+$('eqSlots').addEventListener('click', e => {
+  const b = e.target.closest('.eslot.drop');
+  if (!b || performance.now() - swapAt < 300) return;
+  eq[b.dataset.drop] = 0;
+  pickEquip(b.dataset.new);
 });
 
 function updateOrbs(dt) {
