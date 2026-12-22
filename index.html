@@ -422,7 +422,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.5.0';
+const VERSION = 'v1.5.1';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -1892,7 +1892,7 @@ function makeBoss(type) {
     b.rot = Math.PI / 2; b.side = 1; b.mv = 0; b.cx = 0; b.cy = 0;
   } else if (type === 'shark') {
     // アームの先で中心の周りを回る。全身が弱点
-    b.hp = b.max = 90; b.y = -420;
+    b.hp = b.max = 120; b.y = -420;
     b.phi = -Math.PI / 2; b.r = SHARK_OR; b.face = 0; b.dash = null; b.vort = 0; b.vwarn = 0; b.grow = 1;
   } else if (type === 'whale') {
     // 体はほぼ装甲。吸い込んだ後に口が開き、中のコアが弱点
@@ -1936,6 +1936,7 @@ function bounceRect(ball, cx, cy, hw, hh, rot) {
 }
 const SHARK_OR = 72, SHARK_L = 50, SHARK_W = 11; // サメ: 回る半径・体の半分の長さ・体の太さ(半分)
 const WHALE_S = 1.5, ANG_S = 1.6, ANG_LR = 82; // クジラ・アンコウの絵の倍率、チョウチンが回る半径
+const sharkOrbit = b => 80 + 30 * Math.sin(b.t * 0.5); // 回る半径(50〜110をゆっくり行き来)
 const sharkPos = b => [Math.cos(b.phi) * b.r, b.y + Math.sin(b.phi) * b.r];
 const whaleMouth = b => { const a = b.rot + Math.PI / 2, d = 44; return [Math.cos(a) * d, b.y + Math.sin(a) * d]; };
 const angLamp = (b, a) => [Math.cos(a) * ANG_LR + Math.cos(b.face) * b.off, b.y + Math.sin(a) * ANG_LR + Math.sin(b.face) * b.off];
@@ -1996,19 +1997,19 @@ function updateBossAnim(dt) {
     b.cx = Math.cos(pa) * off; b.cy = Math.sin(pa) * off;
   } else if (b.type === 'shark') {
     const low = b.hp < b.max * 0.5;
-    if (!b.dash) { b.phi += (low ? 0.95 : 0.65) * dt; b.face += (wrap(b.phi + Math.PI / 2 - b.face)) * Math.min(1, dt * 8); }
+    if (!b.dash) { b.phi += (low ? 0.95 : 0.65) * dt; b.r = sharkOrbit(b); b.face += (wrap(b.phi + Math.PI / 2 - b.face)) * Math.min(1, dt * 8); }
     else {
       const d = b.dash; d.t += dt;
       if (d.ph === 'aim') { const da = wrap(paddleA - b.phi); b.phi += clamp(da, -2.4 * dt, 2.4 * dt); b.face += wrap(b.phi - b.face) * Math.min(1, dt * 8); }
       else if (d.ph === 'lock') b.face += wrap(b.phi - b.face) * Math.min(1, dt * 10);
-      else if (d.ph === 'out') b.r = SHARK_OR + (CFG.PADDLE_R - 22 - SHARK_OR) * easeOut(Math.min(1, d.t / 0.22));
-      else if (d.ph === 'back') b.r = CFG.PADDLE_R - 22 - (CFG.PADDLE_R - 22 - SHARK_OR) * easeInOut(Math.min(1, d.t / 0.5));
+      else if (d.ph === 'out') { if (d.r0 == null) d.r0 = b.r; b.r = d.r0 + (CFG.PADDLE_R - 22 - d.r0) * easeOut(Math.min(1, d.t / 0.22)); }
+      else if (d.ph === 'back') { b.r = CFG.PADDLE_R - 22 - (CFG.PADDLE_R - 22 - sharkOrbit(b)) * easeInOut(Math.min(1, d.t / 0.6)); b.face += wrap(b.phi + Math.PI - b.face) * Math.min(1, dt * 6); } // 泳いで円に戻る
     }
   } else if (b.type === 'whale') {
-    b.rot += 0.22 * dt;
+    b.rot += clamp(wrap(paddleA - (b.rot + Math.PI / 2)), -0.6 * dt, 0.6 * dt); // 口をゆっくりパドルの方へ向ける
     b.mouth += ((b.mouthT > 0 || b.inhale > 0 ? 1 : 0) - b.mouth) * Math.min(1, dt * 5);
   } else if (b.type === 'angler') {
-    b.la += (b.hp < b.max * 0.5 ? 1.0 : 0.7) * dt;
+    if (!(b.glowT > 0)) b.la += (b.hp < b.max * 0.5 ? 1.0 : 0.7) * dt; // 光っている間はチョウチンが止まる
     if (!b.bite) b.face += wrap(b.la - b.face) * Math.min(1, dt * 4);
     else {
       const d = b.bite; d.t += dt;
@@ -2114,8 +2115,8 @@ function bossAttack(b) {
   else if (b.type === 'shark') {
     if (b.dash) return;
     const k = b.cyc % 3;
-    if (k === 0) b.dash = { ph: 'aim', t: 0, n: b.hp < b.max * 0.5 ? 2 : 1 };
-    else if (k === 1) { const [x, y] = sharkPos(b); aimed(x, y, 3, 0.25, 165); }
+    if (k === 0) b.dash = { ph: 'aim', t: 0, n: b.hp < b.max * 0.5 ? 3 : 2 };
+    else if (k === 1) { const [x, y] = sharkPos(b); aimed(x, y, b.hp < b.max * 0.5 ? 5 : 3, 0.22, 165); }
     else { b.vwarn = 0.8; } // 渦(0.8秒予告してから3秒)
   }
   else if (b.type === 'whale') {
@@ -2140,7 +2141,16 @@ function bossAttack(b) {
       const a = paddleA;
       b.bite = { ph: 'aim', t: 0, a };
       warns.push({ kind: 'arc', a, half: 0.3, t: 0.9, max: 0.9, fire: () => { if (boss === b && b.bite) { b.bite.ph = 'out'; b.bite.t = 0; } } });
-    } else b.glowT = 1.0; // 閃光(1秒かけて明るくなる)
+    } else {
+      // 閃光: 1秒かけて明るくなる。弾は120度が空いた輪で、空いている場所はパドルから90度以内。飛ぶ方向に予告の線
+      b.glowT = 1.0;
+      const [lx, ly] = angLamp(b, b.la), n = b.hp < b.max * 0.5 ? 9 : 7, gap = paddleA + (Math.random() - 0.5) * Math.PI;
+      for (let i = 0; i < n; i++) {
+        const ra = gap + Math.PI / 3 + (TAU - TAU / 3) * i / (n - 1); // 空き(120度)を除いた240度に並べる
+        const tx = Math.cos(ra) * CFG.PADDLE_R, ty = Math.sin(ra) * CFG.PADDLE_R, a = Math.atan2(ty - ly, tx - lx);
+        warns.push({ kind: 'line', ox: lx, oy: ly, a, t: 1.0, max: 1.0, fire: () => ebullets.push({ x: lx, y: ly, vx: Math.cos(a) * 80, vy: Math.sin(a) * 80, glowB: true }) });
+      }
+    }
   }
   else if (b.type === 'div') {
     // 予告してから壁の反対側へ移り、移った先から弾を2発
@@ -2197,26 +2207,30 @@ function updateBossFight(dt) {
         const [x, y] = sharkPos(b); sparks(x, y, 10, '#b1a8ab', 100);
         if (Math.abs(wrap(paddleA - b.phi)) < 0.28 + arcNow() * 0.5) playerHit();
         if (state !== 'play') return;
-      } else if (d.ph === 'back' && d.t >= 0.5) { b.r = SHARK_OR; if (d.n > 1) b.dash = { ph: 'aim', t: 0.4, n: d.n - 1 }; else b.dash = null; }
+      } else if (d.ph === 'back' && d.t >= 0.6) { if (d.n > 1) b.dash = { ph: 'aim', t: 0.4, n: d.n - 1 }; else b.dash = null; }
     }
     if (b.vwarn > 0) { b.vwarn -= dt; if (b.vwarn <= 0) b.vort = 3; }
     if (b.vort > 0) {
       // 渦: 球が回る向きに少し流される
       b.vort -= dt;
-      for (const ball of balls) { const r = Math.hypot(ball.x, ball.y) || 1; ball.vx += -ball.y / r * 140 * dt; ball.vy += ball.x / r * 140 * dt; }
+      for (const ball of balls) { const r = Math.hypot(ball.x, ball.y) || 1; ball.vx += -ball.y / r * 196 * dt; ball.vy += ball.x / r * 196 * dt; }
     }
   } else if (b.type === 'whale') {
     if (b.iwarn > 0) { b.iwarn -= dt; if (b.iwarn <= 0) { b.inhale = 0.6; sfx('burst'); } }
-    if (b.inhale > 0) { b.inhale -= dt; gravMul = -1.6; if (b.inhale <= 0) { gravMul = 1; b.mouthT = 3; } } // 一瞬だけ重力が逆になる
+    if (b.inhale > 0) {
+      // 一瞬だけ外向きの重力が消え、球が口へ引き寄せられる
+      b.inhale -= dt; gravMul = 0;
+      const [mx, my] = whaleMouth(b);
+      for (const ball of balls) { const dx = mx - ball.x, dy = my - ball.y, d = Math.hypot(dx, dy) || 1; ball.vx += dx / d * 220 * dt; ball.vy += dy / d * 220 * dt; }
+      if (b.inhale <= 0) { gravMul = 1; b.mouthT = 8; }
+    }
     if (b.mouthT > 0) b.mouthT -= dt;
   } else if (b.type === 'angler') {
     if (b.glowT > 0) {
       b.glowT -= dt; b.glow = 1 - Math.max(0, b.glowT);
       if (b.glowT <= 0) {
         // 一瞬だけ全体が見え、遅い弾が輪になって広がる
-        b.glow = 0; b.flashT = 0.6; sfx('lvup');
-        const [lx, ly] = angLamp(b, b.la), n = b.hp < b.max * 0.5 ? 12 : 9;
-        for (let i = 0; i < n; i++) { const a = i * TAU / n + Math.random() * 0.2; ebullets.push({ x: lx, y: ly, vx: Math.cos(a) * 70, vy: Math.sin(a) * 70, glowB: true }); }
+        b.glow = 0; b.flashT = 0.6; sfx('lvup'); // 弾は予告の線から出る
       }
     }
     const d = b.bite;
@@ -2431,7 +2445,6 @@ function bossCollide(ball) {
   } else if (b.type === 'shark') {
     const [x, y] = sharkPos(b), ux = Math.cos(b.face), uy = Math.sin(b.face);
     if (bounceSeg(ball, x - ux * SHARK_L, y - uy * SHARK_L, x + ux * SHARK_L, y + uy * SHARK_L, SHARK_W)) bossDamage(ball, ball.x, ball.y);
-    else if (bounceCircle(ball, 0, b.y, 12)) sfx('tick'); // 中心の軸(当たっても効かない)
   } else if (b.type === 'whale') {
     const [mx, my] = whaleMouth(b);
     if (b.mouth > 0.5 && bounceCircle(ball, mx, my, 17)) { bossDamage(ball, mx, my); return; }
@@ -2698,13 +2711,6 @@ function drawBoss(now) {
   } else if (b.type === 'shark') {
     drawChains(b);
     const [x, y] = sharkPos(b);
-    // アーム(中心の軸から伸びる鉄の腕)
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#0c0c10'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(0, b.y); ctx.lineTo(x, y); ctx.stroke();
-    ctx.strokeStyle = '#4b544e'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, b.y); ctx.lineTo(x, y); ctx.stroke();
-    ctx.fillStyle = '#0c0c10'; ctx.beginPath(); ctx.arc(0, b.y, 14, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#585954'; ctx.beginPath(); ctx.arc(0, b.y, 10, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#9a6a45'; ctx.beginPath(); ctx.arc(0, b.y, 3, 0, TAU); ctx.fill();
     // 渦
     if (b.vwarn > 0 || b.vort > 0) {
       const al = b.vort > 0 ? 0.35 : 0.35 * (1 - b.vwarn / 0.8);
@@ -2736,6 +2742,9 @@ function drawBoss(now) {
     ctx.imageSmoothingEnabled = false;
     if (im.complete) ctx.drawImage(im, -w / 2, -h / 2, w, h);
     ctx.imageSmoothingEnabled = true;
+    // 口が閉じている間も、弱点の場所をうっすら見せる
+    ctx.strokeStyle = 'rgba(120,240,255,' + (0.25 + 0.15 * Math.sin(now / 300)) * (1 - b.mouth) + ')'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(0, 44, 15, 0, TAU); ctx.stroke();
     // 口: 開くと中の水色のコアが見える
     if (b.mouth > 0.02) {
       const mw = 26, mh = 18 * b.mouth;
@@ -2743,8 +2752,15 @@ function drawBoss(now) {
       const g = ctx.createRadialGradient(0, 44, 1, 0, 44, 16);
       g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, hit ? '#ffffff' : '#78f0ff'); g.addColorStop(1, 'rgba(76,201,240,0)');
       ctx.globalAlpha *= b.mouth; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 44, 16, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,240,255,' + (0.5 + 0.4 * Math.abs(Math.sin(now / 160))) + ')'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, 44, 22 + 2 * Math.sin(now / 120), 0, TAU); ctx.stroke(); // 点滅する輪
     }
     ctx.restore();
+    if (b.mouthT > 0) {
+      const [mx, my] = whaleMouth(b), a = b.rot + Math.PI / 2;
+      ctx.fillStyle = '#78f0ff'; ctx.font = '700 12px "Chakra Petch", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(Math.ceil(b.mouthT), mx + Math.cos(a) * 34, my + Math.sin(a) * 34); // 口が開いている残り秒数
+    }
   } else if (b.type === 'angler') {
     drawChains(b);
     const [bx, by] = angBody(b);
