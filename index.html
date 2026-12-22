@@ -415,7 +415,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.3.1';
+const VERSION = 'v1.3.2';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -554,6 +554,7 @@ const SFX = {
   paddle:  () => tone(392, 0.07, 'square', 0.22, 523),
   hit:     () => tone(660, 0.04, 'triangle', 0.25),
   brk:     () => { noise(0.09, 1800, 0.35, 1.2, 'bandpass'); tone(980, 0.05, 'triangle', 0.15); },
+  glass:   () => { noise(0.1, 6500, 0.3, 1.5, 'highpass'); [2900, 3700, 4600].forEach((f, i) => tone(f, 0.14, 'sine', 0.07, f * 0.97, i * 0.025)); },
   orb:     () => tone(1320, 0.06, 'sine', 0.16, 1760),
   cap:     () => [784, 1046, 1318].forEach((f, i) => tone(f, 0.08, 'square', 0.16, null, i * 0.06)),
   burst:   () => { noise(0.5, 600, 0.45, 0.7, 'lowpass'); tone(220, 0.45, 'sawtooth', 0.16, 55); },
@@ -1770,7 +1771,7 @@ const STAGE_BG = [['#1d2030', '#101219'], ['#14262b', '#0b1518'], ['#241b33', '#
 const BOSS_NAME = { emp: 'パルスコア', block: 'モノリス', cores: 'トライコア', split: 'スプリッター', hive: 'ハイヴ', pend: 'ペンデュラム', div: 'ディバイダー', kraken: 'クラーケン' };
 const MID_BOSSES = ['emp', 'block', 'cores', 'split', 'hive', 'pend', 'div']; // 1回のプレイでこの中から3体
 // スプリッター: 段階(0=大きい塊 1 2 3)ごとの半径・分かれる数・親からの距離・色・残りの見込み回数
-const SPLIT_R = [30, 15, 9, 6], SPLIT_N = [4, 3, 2, 0], SPLIT_D = [24, 13, 7, 0], SPLIT_COL = ['#2f6fb8', '#4a9fe0', '#7fc8f5', '#b5e3ff'];
+const SPLIT_R = [60, 28, 18, 12], SPLIT_HR = [60, 28, 18, 14], SPLIT_N = [4, 3, 2, 0], SPLIT_D = [44, 30, 18, 0], SPLIT_COL = ['#2f6fb8', '#4a9fe0', '#7fc8f5', '#b5e3ff']; // 半径・当たり判定の半径
 const SPLIT_VANISH = 0.5; // 3段階目に当てた時、2つに分かれずにそのまま消える確率
 const SPLIT_POT = [29, 7, 2, 1];
 const HIVE_OR = 72, DRONE_R = 7, PEND_L = 118, DIV_OFF = 64, HIVE_OPEN = 12; // ハイヴのドローンが回る半径・ドローンの半径 / 振り子の長さ / ディバイダーの本体と壁の距離
@@ -1831,7 +1832,8 @@ function makeBoss(type) {
     b.hp = b.max = h * 3;
   } else if (type === 'split') {
     // 動かずにその場で割れていく(1→4→3ずつ→2ずつ→消える。3段階目は確率でそのまま消える)
-    b.pieces = [{ s: 0, x: 0, y: 0, rot: 0, hit: 0 }];
+    b.pieces = [{ s: 0, x: 0, y: 0, x0: 0, y0: 0, tx: 0, ty: 0, sp: 1, rot: 0, hit: 0, seed: 0 }];
+    b.glass = []; b.cracks = [];
     b.hp = b.max = SPLIT_POT[0];
   } else if (type === 'hive') {
     // ドローンを全部落とすと殻が開き、その間だけ本体に当たる
@@ -1910,7 +1912,12 @@ function updateBossAnim(dt) {
     b.rot += 0.7 * b.kf * (1 + 0.35 * dead) * dt;
     b.cores.forEach((c, i) => { const a = b.rot + i * TAU / 3; c.x = Math.cos(a) * 48; c.y = Math.sin(a) * 48; });
   } else if (b.type === 'split') {
-    for (const p of b.pieces) if (p.hit > 0) p.hit -= dt;
+    for (const p of b.pieces) {
+      if (p.hit > 0) p.hit -= dt;
+      if (p.sp < 1) { p.sp = Math.min(1, p.sp + dt / 0.25); const e = easeOut(p.sp); p.x = p.x0 + (p.tx - p.x0) * e; p.y = p.y0 + (p.ty - p.y0) * e; } // 割れた破片が広がる
+    }
+    for (let i = b.glass.length - 1; i >= 0; i--) { const g = b.glass[i]; g.t -= dt; g.x += g.vx * dt; g.y += g.vy * dt; g.vx *= 0.96; g.vy *= 0.96; g.rot += g.vr * dt; if (g.t <= 0) b.glass.splice(i, 1); }
+    for (let i = b.cracks.length - 1; i >= 0; i--) { b.cracks[i].t -= dt; if (b.cracks[i].t <= 0) b.cracks.splice(i, 1); }
   } else if (b.type === 'hive') {
     for (const d of b.drones) {
       if (!d.lock) { d.a += 0.8 * b.kf * dt; d.r += (HIVE_OR - d.r) * Math.min(1, dt * 2.5); }
@@ -2136,6 +2143,21 @@ function bossDamage(ball, x, y, core) {
   }
   if (b.hp <= 0) bossDown();
 }
+// 破片の形(とがった多角形)。n 角で、半径を少しずつ変える
+function shardShape(r, n) {
+  const off = Math.random() * TAU, pts = [];
+  for (let i = 0; i < n; i++) { const a = off + i * TAU / n + (Math.random() - 0.5) * 0.6, rr = r * (0.75 + Math.random() * 0.35); pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
+  return pts;
+}
+// 水晶玉を4つに切り分けた形(外側は丸い縁、内側は割れた線)。cx,cy は破片の中心
+function wedgeShape(d, cx, cy) {
+  const R0 = SPLIT_R[0], pts = [[(Math.random() - 0.5) * 6 - cx, (Math.random() - 0.5) * 6 - cy]];
+  const jag = (t, a) => { const rr = R0 * t, j = (Math.random() - 0.5) * 7; return [Math.cos(a) * rr - Math.sin(a) * j - cx, Math.sin(a) * rr + Math.cos(a) * j - cy]; };
+  pts.push(jag(0.5, d - Math.PI / 4));
+  for (let a = d - Math.PI / 4; a <= d + Math.PI / 4 + 1e-6; a += Math.PI / 16) pts.push([Math.cos(a) * R0 - cx, Math.sin(a) * R0 - cy]);
+  pts.push(jag(0.5, d + Math.PI / 4));
+  return pts;
+}
 function splitPiece(b, p, d) {
   if (!p || !b.pieces.includes(p)) return;
   // 当たった欠片に加えて、爆発の装備があれば近くの欠片も割る
@@ -2143,16 +2165,25 @@ function splitPiece(b, p, d) {
   const targets = [p, ...(rad > 0 ? b.pieces.filter(q => q !== p && Math.hypot(q.x - p.x, q.y - p.y) <= rad + SPLIT_R[q.s]) : [])];
   for (const q of targets) {
     b.pieces.splice(b.pieces.indexOf(q), 1);
-    sparks(q.x, q.y, 6 + 6 * (3 - q.s), SPLIT_COL[q.s], 100);
+    // ひびが一瞬走り、ガラスの粒が散る
+    b.cracks.push({ x: q.x, y: q.y, r: SPLIT_R[q.s], a: Math.random() * TAU, t: 0.18 });
+    for (let i = 0; i < 6 + 5 * (3 - q.s); i++) {
+      const a = Math.random() * TAU, v = 40 + Math.random() * 110;
+      b.glass.push({ x: q.x + Math.cos(a) * SPLIT_R[q.s] * 0.5, y: q.y + Math.sin(a) * SPLIT_R[q.s] * 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 12, sz: 2 + Math.random() * 3, t: 0.5 + Math.random() * 0.4, max: 0.9 });
+    }
     let n = SPLIT_N[q.s];
     if (q.s === 2 && Math.random() < SPLIT_VANISH) n = 0;
     const base = Math.hypot(q.x, q.y) > 1 ? Math.atan2(q.y, q.x) : Math.PI / 4;
     for (let i = 0; i < n; i++) {
-      const a = base + (n === 4 ? i * TAU / 4 : (i - (n - 1) / 2) * (n === 3 ? 1.2 : 1.6));
-      b.pieces.push({ s: q.s + 1, x: q.x + Math.cos(a) * SPLIT_D[q.s], y: q.y + Math.sin(a) * SPLIT_D[q.s], rot: Math.random() * TAU, hit: 0.15 });
+      const a = base + (n === 4 ? i * TAU / 4 : (i - (n - 1) / 2) * (n === 3 ? 1.2 : 1.8));
+      const tx = q.x + Math.cos(a) * SPLIT_D[q.s], ty = q.y + Math.sin(a) * SPLIT_D[q.s];
+      const c = { s: q.s + 1, x: q.x, y: q.y, x0: q.x, y0: q.y, tx, ty, sp: 0, rot: 0, hit: 0.15, seed: Math.random() };
+      if (q.s === 0) { const cx = Math.cos(a) * 36, cy = Math.sin(a) * 36; c.shape = wedgeShape(a, cx, cy); c.x0 = c.x = cx; c.y0 = c.y = cy; }
+      else c.shape = shardShape(SPLIT_R[q.s + 1], q.s === 1 ? 4 : 3);
+      b.pieces.push(c);
     }
   }
-  sfx('brk'); shake = Math.max(shake, 0.08);
+  sfx('glass'); shake = Math.max(shake, 0.08);
   b.hp = b.pieces.reduce((t, q) => t + SPLIT_POT[q.s], 0);
 }
 function bossCollide(ball) {
@@ -2202,7 +2233,7 @@ function bossCollide(ball) {
     const cr = coreR(b);
     for (const c of b.cores) if (c.hp > 0 && bounceCircle(ball, c.x, c.y, cr)) { bossDamage(ball, c.x, c.y, c); return; }
   } else if (b.type === 'split') {
-    for (const p of b.pieces) if (bounceCircle(ball, p.x, p.y, SPLIT_R[p.s])) { bossDamage(ball, p.x, p.y, p); return; }
+    for (const p of b.pieces) if (bounceCircle(ball, p.x, p.y, SPLIT_HR[p.s])) { bossDamage(ball, p.x, p.y, p); return; }
   } else if (b.type === 'hive') {
     for (const d of b.drones) if (bounceCircle(ball, d.x, d.y, DRONE_R)) {
       b.drones.splice(b.drones.indexOf(d), 1);
@@ -2338,17 +2369,54 @@ function drawBoss(now) {
       ctx.fillStyle = '#ffd6e6'; ctx.beginPath(); ctx.arc(c.x, c.y, coreR(b) / 3, 0, TAU); ctx.fill();
     }
   } else if (b.type === 'split') {
-    // 氷のような結晶の欠片。段階が進むほど小さく明るい
+    // 水晶玉と、その破片(透けた青いガラス)
     for (const p of b.pieces) {
       const r = SPLIT_R[p.s];
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
-      ctx.fillStyle = p.hit > 0 ? '#ffffff' : SPLIT_COL[p.s];
-      ctx.beginPath();
-      for (let i = 0; i < 7; i++) { const a = i * TAU / 7, rr = r * (0.78 + 0.22 * ((i * 37 % 5) / 4)); i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
-      ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(10,20,40,0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(-r * 0.5, -r * 0.2); ctx.lineTo(r * 0.1, r * 0.1); ctx.lineTo(r * 0.45, -r * 0.35); ctx.stroke(); // ひび
+      ctx.save(); ctx.translate(p.x, p.y);
+      if (p.s === 0) {
+        const g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.05, 0, 0, r);
+        g.addColorStop(0, 'rgba(235,248,255,0.95)'); g.addColorStop(0.25, 'rgba(140,205,255,0.9)'); g.addColorStop(0.7, 'rgba(47,120,196,0.88)'); g.addColorStop(1, 'rgba(18,58,110,0.95)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+        // 中を流れる光の筋
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+        const ra = now / 1400; ctx.beginPath(); ctx.arc(0, 0, r * 0.62, ra, ra + 0.9); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, r * 0.4, -ra * 1.3 + 2, -ra * 1.3 + 2.7); ctx.stroke();
+        // 縁の光と、左上の反射
+        ctx.strokeStyle = p.hit > 0 || hit ? '#ffffff' : 'rgba(200,238,255,0.75)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, r - 1, 0, TAU); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(-r * 0.36, -r * 0.42, r * 0.22, r * 0.11, -0.6, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(r * 0.42, r * 0.38, r * 0.06, 0, TAU); ctx.fill();
+      } else {
+        const sh = p.shape;
+        const g = ctx.createLinearGradient(-r, -r, r, r);
+        g.addColorStop(0, 'rgba(215,242,255,0.92)'); g.addColorStop(0.45, 'rgba(110,185,245,0.88)'); g.addColorStop(1, 'rgba(30,85,160,0.92)');
+        ctx.fillStyle = g; ctx.beginPath(); sh.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = p.hit > 0 ? '#ffffff' : 'rgba(200,238,255,0.7)'; ctx.lineWidth = p.hit > 0 ? 3 : 1.2; ctx.stroke();
+        // 片側の縁を明るく
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sh[0][0], sh[0][1]); ctx.lineTo(sh[1][0], sh[1][1]); ctx.stroke();
+        // ときどきキラッと光る
+        const tw = Math.pow(Math.max(0, Math.sin(now / 450 + p.seed * 40)), 12);
+        if (tw > 0.02) {
+          const [vx, vy] = sh[Math.floor(p.seed * sh.length)], L = 3 + 5 * tw;
+          ctx.strokeStyle = 'rgba(255,255,255,' + tw + ')'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(vx - L, vy); ctx.lineTo(vx + L, vy); ctx.moveTo(vx, vy - L); ctx.lineTo(vx, vy + L); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+    // ひび
+    for (const c of b.cracks) {
+      ctx.strokeStyle = 'rgba(255,255,255,' + clamp(c.t / 0.18, 0, 1) + ')'; ctx.lineWidth = 1.5;
+      for (let k = 0; k < 5; k++) {
+        const a = c.a + k * TAU / 5; ctx.beginPath(); ctx.moveTo(c.x, c.y);
+        for (let j = 1; j <= 3; j++) { const rr = c.r * j / 3, w = (j % 2 ? 0.18 : -0.12); ctx.lineTo(c.x + Math.cos(a + w) * rr, c.y + Math.sin(a + w) * rr); }
+        ctx.stroke();
+      }
+    }
+    // ガラスの粒
+    for (const g of b.glass) {
+      ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.rot); ctx.globalAlpha *= clamp(g.t / 0.4, 0, 1);
+      ctx.fillStyle = '#d4f0ff'; ctx.beginPath(); ctx.moveTo(0, -g.sz); ctx.lineTo(g.sz * 0.7, g.sz * 0.6); ctx.lineTo(-g.sz * 0.7, g.sz * 0.6); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
   } else if (b.type === 'hive') {
