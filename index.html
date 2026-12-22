@@ -285,6 +285,12 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .recScore b{font-size:30px;line-height:1.1;color:var(--acc)}
 .recScore em{font-style:normal;font-size:12px;font-weight:700;color:#1a0d06;background:#ffd166;border-radius:999px;padding:1px 8px}
 .recSub{font-size:13px;opacity:.85}
+.bossLine{font-size:12px;line-height:1.5;opacity:.85}
+.bossLine i{display:inline-block;width:7px;height:7px;border-radius:50%;margin:0 3px 1px 0;vertical-align:middle}
+.bossLine em{font-style:normal;color:#ff8a8a;white-space:nowrap}
+.bossLine .bn{white-space:nowrap}
+#rankList .bossLine{grid-column:2 / 5;margin-top:-4px;opacity:.75;white-space:normal}
+#recList .bossLine{grid-column:2}
 .recEq{display:flex;flex-wrap:wrap;gap:6px}
 .recEq span{font-size:12px;border:1px solid #3a4050;border-radius:999px;padding:1px 8px}
 .btns{display:flex;gap:10px;width:100%;max-width:340px}
@@ -301,6 +307,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
     <div class="recScore"><span>SCORE</span><b id="rScore"></b><em id="rBest" hidden>BEST更新</em></div>
     <p class="recRank" id="rRank"></p>
     <div class="recSub" id="rSub"></div>
+    <div class="bossLine" id="rBoss" hidden></div>
     <div class="recEq" id="rEq"></div>
     <div class="recTro" id="rTro" hidden></div>
   </div>
@@ -415,7 +422,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.3.2';
+const VERSION = 'v1.4.0';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -1184,7 +1191,8 @@ function gameOver(why) {
   $('rEq').innerHTML = (eqs.length ? eqs : ['装備なし']).map(t => '<span>' + t + '</span>').join('');
   // 自分の記録ランキングに追加(スコアの高い順に上位10件)
   const rec = { score, time: Math.floor(elapsed), level, eq: { ...eq }, gear: settings.gear, date: d.getFullYear() + '/' + p2(d.getMonth() + 1) + '/' + p2(d.getDate()) };
-  if (mode === 'stage') { rec.stage = stageReached; if (stageReached >= 5) rec.clear = Math.floor(clearTime); }
+  const lostTo = mode === 'stage' && stageReached < 5 && phase === 'boss' && boss && boss.hp > 0 ? boss.type : null;
+  if (mode === 'stage') { rec.stage = stageReached; if (stageReached >= 5) rec.clear = Math.floor(clearTime); rec.bosses = runBosses.slice(); rec.lost = lostTo; }
   const list = mode === 'stage' ? recordsStage : records;
   let rank = 0;
   if (!TEST) {
@@ -1199,7 +1207,9 @@ function gameOver(why) {
   $('rRank').innerHTML = TEST ? 'テストプレイ(記録は残りません)' : rank ? '自分の記録で <b>' + rank + '位</b>' : '自分の記録ではランク外';
   // オンラインランキングに送る内容
   lastRun = { score, time: Math.floor(elapsed), level, blocks: blocksBroken, caps: capsTaken, gear: settings.gear, mode };
-  if (mode === 'stage') { lastRun.stage = stageReached; lastRun.clear_time = stageReached >= 5 ? Math.floor(clearTime) : null; }
+  if (mode === 'stage') { lastRun.stage = stageReached; lastRun.clear_time = stageReached >= 5 ? Math.floor(clearTime) : null; lastRun.bosses = runBosses.slice(); lastRun.lost = lostTo; }
+  const bl = mode === 'stage' ? bossLine(runBosses, lostTo) : '';
+  $('rBoss').hidden = !bl; $('rBoss').innerHTML = bl ? '撃破: ' + (runBosses.length ? '' : 'なし ・ ') + bl : '';
   submitted = false;
   $('btnEntry').hidden = score <= 0 || !!TEST;
   shareInfo = { score, time: elapsed, level, blocks: blocksBroken, caps: capsTaken, eqs, stamp: $('recVer').textContent, name: null, rank: null, label: mode === 'stage' ? stLabel : null };
@@ -1340,7 +1350,8 @@ function renderRecords() {
     const eqs = r.eq ? EQ_KEYS.filter(k => r.eq[k]).map(k => EQUIP[k].short + r.eq[k]).join(' ') : '';
     const st = recMode === 'stage' ? (r.stage >= 5 ? 'CLEAR ' + fmtTime(r.clear || r.time) : 'STAGE ' + r.stage) : null;
     const meta = [st, r.date, r.time != null ? fmtTime(r.time) : null, r.level != null ? 'LV ' + r.level : null, r.gear ? (r.gear === 'big' ? '大きい舵輪' : '標準') : null, eqs].filter(Boolean).map(t => '<span>' + t + '</span>').join(' ・ ');
-    return '<li' + (i === 0 ? ' class="top"' : '') + '><span class="no">' + (i + 1) + '</span><span class="sc">' + r.score + '</span><span class="meta">' + (meta || '以前のベストスコア') + '</span></li>';
+    return '<li' + (i === 0 ? ' class="top"' : '') + '><span class="no">' + (i + 1) + '</span><span class="sc">' + r.score + '</span><span class="meta">' + (meta || '以前のベストスコア') + '</span>'
+      + (recMode === 'stage' && (r.bosses || r.lost) ? '<span class="bossLine">' + (bossLine(r.bosses, r.lost) || '') + '</span>' : '') + '</li>';
   }).join('');
   setConfirm(false);
 }
@@ -1585,7 +1596,8 @@ function renderRank() {
     ? (e.stage >= 5 ? 'CLEAR ' + fmtTime(+(e.clear_time || e.time)) : 'STAGE ' + (+e.stage)) + ' ・ LV ' + (+e.level)
     : fmtTime(+e.time) + ' ・ LV ' + (+e.level);
   $('rankList').innerHTML = list.map((e, i) =>
-    '<li' + (mine && e.id === rankMine.id ? ' class="me"' : '') + '><span class="no">' + (i + 1) + '</span><span class="nm">' + String(e.name).replace(/[^A-Z]/g, '') + '</span><span class="sc">' + (+e.score) + '</span><span class="meta">' + meta(e) + '</span></li>'
+    '<li' + (mine && e.id === rankMine.id ? ' class="me"' : '') + '><span class="no">' + (i + 1) + '</span><span class="nm">' + String(e.name).replace(/[^A-Z]/g, '') + '</span><span class="sc">' + (+e.score) + '</span><span class="meta">' + meta(e) + '</span>'
+    + (rankMode === 'stage' ? '<span class="bossLine">' + (bossLine(e.bosses, e.lost) || '—') + '</span>' : '') + '</li>'
   ).join('');
   const msg = st === 'loading' ? '読み込み中…' : st === 'error' ? 'ランキングを読み込めませんでした' : st === 'ok' && !list.length ? 'まだ記録がありません' : '';
   $('rankMsg').textContent = msg;
@@ -1770,6 +1782,17 @@ krakenImg.src = KRAKEN_HEAD.data;
 const STAGE_BG = [['#1d2030', '#101219'], ['#14262b', '#0b1518'], ['#241b33', '#110c1a'], ['#2e1719', '#160a0b']];
 const BOSS_NAME = { emp: 'パルスコア', block: 'モノリス', cores: 'トライコア', split: 'スプリッター', hive: 'ハイヴ', pend: 'ペンデュラム', div: 'ディバイダー', kraken: 'クラーケン' };
 const MID_BOSSES = ['emp', 'block', 'cores', 'split', 'hive', 'pend', 'div']; // 1回のプレイでこの中から3体
+const BOSS_COL = { emp: '#4cc9f0', block: '#ff7a45', cores: '#f72585', split: '#7fc8f5', hive: '#ff9f43', pend: '#8b93a7', div: '#c46bff', kraken: '#e0b04c' };
+// 倒したボスと、終わった時のボスを1行で(ランキング・自分の記録・記録カード)
+function bossLine(bosses, lost) {
+  const nm = k => BOSS_NAME[k] ? '<span class="bn"><i style="background:' + (BOSS_COL[k] || '#888') + '"></i>' + BOSS_NAME[k] + '</span>' : '';
+  const list = (Array.isArray(bosses) ? bosses : String(bosses || '').split(',')).filter(k => BOSS_NAME[k]);
+  const parts = [];
+  if (list.length) parts.push(list.map(nm).join(' / '));
+  if (BOSS_NAME[lost]) parts.push('<em>' + nm(lost) + 'で終了</em>');
+  return parts.join(' ・ ');
+}
+let runBosses = [];
 // スプリッター: 段階(0=大きい塊 1 2 3)ごとの半径・分かれる数・親からの距離・色・残りの見込み回数
 const SPLIT_R = [60, 28, 18, 12], SPLIT_HR = [60, 28, 18, 14], SPLIT_N = [4, 3, 2, 0], SPLIT_D = [44, 30, 18, 0], SPLIT_COL = ['#2f6fb8', '#4a9fe0', '#7fc8f5', '#b5e3ff']; // 半径・当たり判定の半径
 const SPLIT_VANISH = 0.5; // 3段階目に当てた時、2つに分かれずにそのまま消える確率
@@ -1788,6 +1811,7 @@ function resetStageVars() {
   stage = 1; stageReached = 1; phase = 'rings'; boss = null; clearTime = 0; rewardPending = false;
   ebullets = []; warns = []; pulses = []; fx = []; invuln = 0; cut = null; banner = null; shake = 0; gearOpen = 0;
   midOrder = shuffle(MID_BOSSES.slice()).slice(0, 3); // 中ボスは7体から3体をランダムに
+  runBosses = [];
 }
 function showBanner(text, sub, t) { banner = { text, sub: sub || '', t: t || 1.6, max: t || 1.6 }; }
 function sparks(x, y, n, col, sp) {
@@ -2270,6 +2294,7 @@ function bossDown() {
   if (cut) return;
   const bonus = 1000 * stage + Math.max(0, Math.round(((b.type === 'kraken' ? 100 : 60) - b.ft) * 20));
   score += bonus;
+  if (mode === 'stage') runBosses.push(b.type);
   troOnBossDown(b);
   lives = Math.min(lives + 2, CFG.MAX_LIVES); // ボスを倒したら残機+2
   ebullets = []; warns = []; pulses = [];

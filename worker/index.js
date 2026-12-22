@@ -30,9 +30,12 @@ function json(data, status, origin) {
 }
 
 const MODES = ['endless', 'stage'];
+// STAGEで倒したボス・終わった時のボス(ゲーム側の種類名)
+const BOSS_IDS = ['emp', 'block', 'cores', 'split', 'hive', 'pend', 'div', 'kraken', 'shark', 'whale', 'angler'];
+const bossList = v => (Array.isArray(v) ? v : []).filter(x => BOSS_IDS.includes(x)).slice(0, 4).join(',') || null;
 async function top(db, mode, since) {
   const order = mode === 'stage' ? 'stage DESC, score DESC, created ASC' : 'score DESC, created ASC';
-  const r = await db.prepare('SELECT id, name, score, time, level, stage, clear_time, created FROM scores WHERE mode = ? AND created >= ? ORDER BY ' + order + ' LIMIT ?').bind(mode, since, TOP).all();
+  const r = await db.prepare('SELECT id, name, score, time, level, stage, clear_time, bosses, lost, created FROM scores WHERE mode = ? AND created >= ? ORDER BY ' + order + ' LIMIT ?').bind(mode, since, TOP).all();
   return r.results;
 }
 async function boards(db, mode, now) {
@@ -83,7 +86,9 @@ async function submit(req, env, origin) {
     dev: String(b.dev || ''),
     mode: MODES.includes(b.mode) ? b.mode : 'endless',
     stage: b.mode === 'stage' ? b.stage : 0,
-    clear_time: b.mode === 'stage' && b.stage === 5 && Number.isInteger(b.clear_time) ? b.clear_time : null
+    clear_time: b.mode === 'stage' && b.stage === 5 && Number.isInteger(b.clear_time) ? b.clear_time : null,
+    bosses: b.mode === 'stage' ? bossList(b.bosses) : null,
+    lost: b.mode === 'stage' && BOSS_IDS.includes(b.lost) ? b.lost : null
   };
   if (s.mode === 'stage' && !int(s.stage, 1, 5)) return json({ error: 'values' }, 400, origin);
   if (!/^[A-Z]{3}$/.test(s.name)) return json({ error: 'name' }, 400, origin);
@@ -97,8 +102,8 @@ async function submit(req, env, origin) {
   const lim = await db.prepare('SELECT SUM(created > ?) AS recent, SUM(iph = ?) AS hour FROM scores WHERE created > ? AND (dev = ? OR iph = ?)').bind(now - SAME_GAP, iph, now - 3600000, s.dev, iph).first();
   if ((lim && lim.recent > 0) || (lim && lim.hour >= HOUR_MAX)) return json({ error: 'too_fast' }, 429, origin);
 
-  const ins = await db.prepare('INSERT INTO scores (name, score, time, level, blocks, caps, gear, ver, dev, iph, created, mode, stage, clear_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(s.name, s.score, s.time, s.level, s.blocks, s.caps, s.gear, s.ver, s.dev, iph, now, s.mode, s.stage, s.clear_time).run();
+  const ins = await db.prepare('INSERT INTO scores (name, score, time, level, blocks, caps, gear, ver, dev, iph, created, mode, stage, clear_time, bosses, lost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(s.name, s.score, s.time, s.level, s.blocks, s.caps, s.gear, s.ver, s.dev, iph, now, s.mode, s.stage, s.clear_time, s.bosses, s.lost).run();
   const id = ins.meta.last_row_id;
   const p = periodStarts(now);
   const better = s.mode === 'stage'
