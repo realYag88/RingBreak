@@ -415,7 +415,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.3.0';
+const VERSION = 'v1.3.1';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -1769,8 +1769,11 @@ krakenImg.src = KRAKEN_HEAD.data;
 const STAGE_BG = [['#1d2030', '#101219'], ['#14262b', '#0b1518'], ['#241b33', '#110c1a'], ['#2e1719', '#160a0b']];
 const BOSS_NAME = { emp: 'パルスコア', block: 'モノリス', cores: 'トライコア', split: 'スプリッター', hive: 'ハイヴ', pend: 'ペンデュラム', div: 'ディバイダー', kraken: 'クラーケン' };
 const MID_BOSSES = ['emp', 'block', 'cores', 'split', 'hive', 'pend', 'div']; // 1回のプレイでこの中から3体
-const SPLIT_R = [0, 11, 17, 26], SPLIT_OR = [0, 74, 46, 0], SPLIT_COL = ['', '#ffd166', '#ff7a45', '#f72585']; // スプリッター: 大きさごとの半径・回る半径・色
-const HIVE_OR = 72, DRONE_R = 7, PEND_L = 112, DIV_OFF = 64; // ハイヴのドローンが回る半径・ドローンの半径 / 振り子の長さ / ディバイダーの本体と壁の距離
+// スプリッター: 段階(0=大きい塊 1 2 3)ごとの半径・分かれる数・親からの距離・色・残りの見込み回数
+const SPLIT_R = [30, 15, 9, 6], SPLIT_N = [4, 3, 2, 0], SPLIT_D = [24, 13, 7, 0], SPLIT_COL = ['#2f6fb8', '#4a9fe0', '#7fc8f5', '#b5e3ff'];
+const SPLIT_VANISH = 0.5; // 3段階目に当てた時、2つに分かれずにそのまま消える確率
+const SPLIT_POT = [29, 7, 2, 1];
+const HIVE_OR = 72, DRONE_R = 7, PEND_L = 118, DIV_OFF = 64, HIVE_OPEN = 12; // ハイヴのドローンが回る半径・ドローンの半径 / 振り子の長さ / ディバイダーの本体と壁の距離
 const KR = { W: 108, HR: 40 }; // クラーケン(中央): 頭を描く幅、頭の当たり判定の半径
 const TEN_N = 7, TEN_L = 12, TEN_R = 4, GRIP_T = 3; // 触手: 節の数・長さ・太さ、リングをつかんでいる秒数
 const EB_R = 4;
@@ -1827,18 +1830,17 @@ function makeBoss(type) {
     b.cores = [0, 1, 2].map(() => ({ hp: h, x: 0, y: 0 }));
     b.hp = b.max = h * 3;
   } else if (type === 'split') {
-    // 当てると2つに割れる(大→中2→小4)。小を全部壊すと倒れる
-    b.php = stage >= 2 ? 2 : 1;
-    b.pieces = [{ s: 3, hp: b.php, a: 0, r: 0, x: 0, y: 0, hit: 0, dir: 1 }];
-    b.hp = b.max = 7 * b.php;
+    // 動かずにその場で割れていく(1→4→3ずつ→2ずつ→消える。3段階目は確率でそのまま消える)
+    b.pieces = [{ s: 0, x: 0, y: 0, rot: 0, hit: 0 }];
+    b.hp = b.max = SPLIT_POT[0];
   } else if (type === 'hive') {
     // ドローンを全部落とすと殻が開き、その間だけ本体に当たる
     b.hp = b.max = Math.round(7 * k);
     b.nDr = 3 + stage; b.open = 0; b.shell = 0; hiveSpawn(b);
   } else if (type === 'pend') {
-    // 振り子は壊せない。中心の軸が弱点
+    // 時計の長針(壊せない)が一方向へ1段ずつ回る。中心の軸が弱点
     b.hp = b.max = Math.round(16 * k);
-    b.base = Math.PI / 2; b.sw = 0; b.armA = b.base; b.endHit = false;
+    b.armA = -Math.PI / 2; b.from = b.armA; b.to = b.armA; b.mvT = 1; b.tick = 1.4; b.glow = 0;
   } else if (type === 'div') {
     // 盤面を貫く壁がゆっくり回る。本体は壁の片側にいて、ときどき反対側へ移る
     b.hp = b.max = Math.round(10 * k);
@@ -1908,12 +1910,7 @@ function updateBossAnim(dt) {
     b.rot += 0.7 * b.kf * (1 + 0.35 * dead) * dt;
     b.cores.forEach((c, i) => { const a = b.rot + i * TAU / 3; c.x = Math.cos(a) * 48; c.y = Math.sin(a) * 48; });
   } else if (b.type === 'split') {
-    for (const p of b.pieces) {
-      p.r += (SPLIT_OR[p.s] - p.r) * Math.min(1, dt * 3);
-      p.a += p.dir * (0.45 + 0.2 * (3 - p.s)) * b.kf * dt;
-      p.x = Math.cos(p.a) * p.r; p.y = Math.sin(p.a) * p.r;
-      if (p.hit > 0) p.hit -= dt;
-    }
+    for (const p of b.pieces) if (p.hit > 0) p.hit -= dt;
   } else if (b.type === 'hive') {
     for (const d of b.drones) {
       if (!d.lock) { d.a += 0.8 * b.kf * dt; d.r += (HIVE_OR - d.r) * Math.min(1, dt * 2.5); }
@@ -1921,9 +1918,7 @@ function updateBossAnim(dt) {
     }
     b.shell += ((b.open > 0 ? 1 : 0) - b.shell) * Math.min(1, dt * 6);
   } else if (b.type === 'pend') {
-    b.base += 0.12 * b.kf * dt; // 振る向きもゆっくり回る
-    b.sw += dt * TAU / (3.6 / b.kf);
-    b.armA = b.base + Math.PI / 2 * clamp(Math.sin(b.sw) * 1.25, -1, 1); // 端で少し止まる
+    if (b.mvT < 1) { b.mvT = Math.min(1, b.mvT + dt / 0.12); const e = 1 - Math.pow(1 - b.mvT, 3); b.armA = b.from + (b.to - b.from) * e; }
   } else if (b.type === 'div') {
     b.rot += 0.2 * b.kf * dt;
     let off = b.side * DIV_OFF;
@@ -2001,7 +1996,7 @@ function bossAttack(b) {
   if (b.type === 'emp') { if (b.cyc % 3 === 2) pulseAttack(); else aimed(0, 0, b.kf > 1.3 ? 2 : 1, 0.22, 150 * b.kf); }
   else if (b.type === 'block') aimed(0, 0, 1, 0, 150 * b.kf);
   else if (b.type === 'cores') { const alive = b.cores.filter(c => c.hp > 0); const c = alive[Math.floor(Math.random() * alive.length)]; if (c) aimed(c.x, c.y, 1, 0, 150 * b.kf); }
-  else if (b.type === 'split') { const p = b.pieces[Math.floor(Math.random() * b.pieces.length)]; if (p) aimed(p.x, p.y, 1, 0, 140 * b.kf); }
+  else if (b.type === 'split') { const p = b.pieces[Math.floor(Math.random() * b.pieces.length)]; if (p) aimed(p.x, p.y, 1, 0, 125 * b.kf); }
   else if (b.type === 'hive') {
     // ドローンが1機、予告してからパドルへ突っ込む
     const free = b.drones.filter(d => !d.lock);
@@ -2015,7 +2010,7 @@ function bossAttack(b) {
       ebullets.push({ x: d.x, y: d.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, drone: true });
     } });
   }
-  else if (b.type === 'pend') { /* 攻撃は振り子が端に来た時だけ(updateBossFight) */ }
+  else if (b.type === 'pend') { /* 攻撃はなし(針だけ) */ }
   else if (b.type === 'div') {
     // 予告してから壁の反対側へ移り、移った先から弾を2発
     b.ghost = 0.8;
@@ -2035,7 +2030,7 @@ function attackInterval(b) {
   if (b.type === 'emp') return 2.6 / b.kf;
   if (b.type === 'block') return 3.0 / b.kf;
   if (b.type === 'cores') return 2.4 / b.kf;
-  if (b.type === 'split') return 2.6 / b.kf;
+  if (b.type === 'split') return 3.4 / b.kf;
   if (b.type === 'hive') return 2.0 / b.kf;
   if (b.type === 'pend') return 99;
   if (b.type === 'div') return 3.4 / b.kf;
@@ -2048,22 +2043,20 @@ function updateBossFight(dt) {
   if (b.atk <= 0) { bossAttack(b); b.cyc++; b.atk = attackInterval(b); }
   if (b.type === 'hive') {
     if (b.open > 0) { b.open -= dt; if (b.open <= 0) { hiveSpawn(b); sfx('ring'); } }
-    else if (!b.drones.length) { b.open = 4; sfx('burst'); } // ドローンがいなくなったら殻が4秒開く
+    else if (!b.drones.length) { b.open = HIVE_OPEN; sfx('burst'); } // ドローンがいなくなったら殻が開く
   } else if (b.type === 'pend') {
-    const sv = Math.sin(b.sw);
-    if (Math.abs(sv) > 0.97 && !b.endHit) {
-      // 振り子が端に来たら、重りから破片が2つ外へ飛ぶ
-      b.endHit = true;
-      const hx = Math.cos(b.armA) * PEND_L, hy = Math.sin(b.armA) * PEND_L, spd = 120 * b.kf;
-      for (const da of [-0.35, 0.35]) {
-        const a = b.armA + da;
-        warns.push({ kind: 'line', ox: hx, oy: hy, a, t: 0.8, max: 0.8, fire: () => ebullets.push({ x: hx, y: hy, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, sq: true }) });
-      }
-    } else if (Math.abs(sv) < 0.5) b.endHit = false;
+    // カチッと30度ずつ。動く0.3秒前に針の先が光る
+    b.tick -= dt;
+    b.glow = b.tick < 0.3 ? 1 - b.tick / 0.3 : 0;
+    if (b.tick <= 0) {
+      b.from = b.armA; b.to = b.armA + Math.PI / 6; b.mvT = 0;
+      b.tick = 1.4 / (1 + 0.12 * (stage - 1));
+      sfx('tick');
+    }
   } else if (b.type === 'div') {
     if (b.ghost > 0) b.ghost -= dt;
     if (b.mv > 0) { b.mv -= dt; if (b.mv <= 0) { b.mv = 0; b.side = -b.side; } }
-    if (b.pendingShot > 0) { b.pendingShot -= dt; if (b.pendingShot <= 0) aimed(b.cx, b.cy, 2, 0.3, 130 * b.kf); }
+    if (b.pendingShot > 0) { b.pendingShot -= dt; if (b.pendingShot <= 0) aimed(b.cx, b.cy, 1, 0, 105 * b.kf); }
   }
   for (let i = warns.length - 1; i >= 0; i--) {
     const w = warns[i];
@@ -2144,15 +2137,23 @@ function bossDamage(ball, x, y, core) {
   if (b.hp <= 0) bossDown();
 }
 function splitPiece(b, p, d) {
-  if (!p) return;
-  const used = Math.min(d, p.hp);
-  p.hp -= used; b.hp -= used; p.hit = 0.12;
-  if (p.hp > 0) return;
-  sfx('brk'); sparks(p.x, p.y, 12, SPLIT_COL[p.s], 110); shake = Math.max(shake, 0.1);
-  b.pieces.splice(b.pieces.indexOf(p), 1);
-  const base = p.r > 1 ? p.a : Math.random() * TAU;
-  if (p.s > 1) for (const sg of [-1, 1]) b.pieces.push({ s: p.s - 1, hp: b.php, a: base + sg * 0.5, r: p.r, x: p.x, y: p.y, hit: 0, dir: sg });
-  if (!b.pieces.length) b.hp = 0;
+  if (!p || !b.pieces.includes(p)) return;
+  // 当たった欠片に加えて、爆発の装備があれば近くの欠片も割る
+  const rad = CFG.BLAST_PER_LV * eq.blast;
+  const targets = [p, ...(rad > 0 ? b.pieces.filter(q => q !== p && Math.hypot(q.x - p.x, q.y - p.y) <= rad + SPLIT_R[q.s]) : [])];
+  for (const q of targets) {
+    b.pieces.splice(b.pieces.indexOf(q), 1);
+    sparks(q.x, q.y, 6 + 6 * (3 - q.s), SPLIT_COL[q.s], 100);
+    let n = SPLIT_N[q.s];
+    if (q.s === 2 && Math.random() < SPLIT_VANISH) n = 0;
+    const base = Math.hypot(q.x, q.y) > 1 ? Math.atan2(q.y, q.x) : Math.PI / 4;
+    for (let i = 0; i < n; i++) {
+      const a = base + (n === 4 ? i * TAU / 4 : (i - (n - 1) / 2) * (n === 3 ? 1.2 : 1.6));
+      b.pieces.push({ s: q.s + 1, x: q.x + Math.cos(a) * SPLIT_D[q.s], y: q.y + Math.sin(a) * SPLIT_D[q.s], rot: Math.random() * TAU, hit: 0.15 });
+    }
+  }
+  sfx('brk'); shake = Math.max(shake, 0.08);
+  b.hp = b.pieces.reduce((t, q) => t + SPLIT_POT[q.s], 0);
 }
 function bossCollide(ball) {
   const b = boss;
@@ -2212,12 +2213,12 @@ function bossCollide(ball) {
     else if (bounceCircle(ball, 0, 0, 16)) bossDamage(ball, ball.x, ball.y);
   } else if (b.type === 'pend') {
     const ax = Math.cos(b.armA), ay = Math.sin(b.armA);
-    // 振り子(壊せない)。当たると強く弾き返される
-    let hitArm = bounceRect(ball, ax * PEND_L, ay * PEND_L, 14, 22, b.armA) || bounceSeg(ball, ax * 18, ay * 18, ax * PEND_L, ay * PEND_L, 5);
+    // 時計の針(壊せない)。当たると強めに弾き返される
+    const hitArm = bounceSeg(ball, ax * 18, ay * 18, ax * PEND_L, ay * PEND_L, 5) || bounceSeg(ball, -ax * 18, -ay * 18, -ax * 32, -ay * 32, 7);
     if (hitArm) {
       if ((ball.hcd || 0) <= 0) {
         ball.hcd = 0.25;
-        const v = Math.hypot(ball.vx, ball.vy) || 1, nv = Math.min(CFG.SPEED * 1.6, Math.max(v * 1.3, CFG.SPEED * 1.35));
+        const v = Math.hypot(ball.vx, ball.vy) || 1, nv = Math.min(CFG.SPEED * 1.4, Math.max(v * 1.2, CFG.SPEED * 1.2));
         ball.vx *= nv / v; ball.vy *= nv / v;
         sfx('tick'); sparks(ball.x, ball.y, 5, '#c9ced8', 120);
       }
@@ -2337,61 +2338,61 @@ function drawBoss(now) {
       ctx.fillStyle = '#ffd6e6'; ctx.beginPath(); ctx.arc(c.x, c.y, coreR(b) / 3, 0, TAU); ctx.fill();
     }
   } else if (b.type === 'split') {
+    // 氷のような結晶の欠片。段階が進むほど小さく明るい
     for (const p of b.pieces) {
       const r = SPLIT_R[p.s];
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a * 2 + p.s);
-      ctx.fillStyle = p.hit > 0 || hit && p.hit > 0 ? '#ffffff' : SPLIT_COL[p.s];
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.hit > 0 ? '#ffffff' : SPLIT_COL[p.s];
       ctx.beginPath();
-      for (let i = 0; i < 6; i++) { const a = i * TAU / 6, rr = r * (i % 2 ? 0.86 : 1); i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+      for (let i = 0; i < 7; i++) { const a = i * TAU / 7, rr = r * (0.78 + 0.22 * ((i * 37 % 5) / 4)); i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
       ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.arc(-r * 0.25, -r * 0.25, r * 0.3, 0, TAU); ctx.fill();
-      if (p.hp < b.php) { ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-r * 0.6, -r * 0.1); ctx.lineTo(0, r * 0.15); ctx.lineTo(r * 0.5, -r * 0.3); ctx.stroke(); } // ひび
+      ctx.strokeStyle = 'rgba(10,20,40,0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-r * 0.5, -r * 0.2); ctx.lineTo(r * 0.1, r * 0.1); ctx.lineTo(r * 0.45, -r * 0.35); ctx.stroke(); // ひび
       ctx.restore();
     }
   } else if (b.type === 'hive') {
-    // 本体(殻が開いた時だけ見える弱点)
+    // 本体(殻が開いている間だけ当たる)
     const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 18);
-    g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, hit ? '#ffffff' : '#ffd166'); g.addColorStop(1, '#8a5a12');
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, hit ? '#ffffff' : '#ff9f43'); g.addColorStop(1, '#7a3b12');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.fill();
-    // 六角の殻(開くと外へずれる)
-    const o = b.shell * 12;
-    for (let i = 0; i < 6; i++) {
-      const a = b.t * 0.3 + i * TAU / 6, cx = Math.cos(a) * (19 + o), cy = Math.sin(a) * (19 + o);
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(a + Math.PI / 2);
-      ctx.fillStyle = '#3a3324'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(-11, -4); ctx.lineTo(11, -4); ctx.lineTo(8, 5); ctx.lineTo(-8, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // 六角の殻: 開くと消え、閉じる時に外から組み上がる
+    const sh = 1 - b.shell;
+    if (sh > 0.02) {
+      ctx.save(); ctx.globalAlpha *= sh;
+      const o = (1 - sh) * 14;
+      for (let i = 0; i < 6; i++) {
+        const a = b.t * 0.3 + i * TAU / 6, cx = Math.cos(a) * (19 + o), cy = Math.sin(a) * (19 + o);
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(a + Math.PI / 2);
+        ctx.fillStyle = '#4a2c1a'; ctx.strokeStyle = '#d08a55'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(-11, -4); ctx.lineTo(11, -4); ctx.lineTo(8, 5); ctx.lineTo(-8, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
       ctx.restore();
     }
-    if (b.open > 0) { ctx.fillStyle = '#ffd166'; ctx.font = '700 12px "Chakra Petch", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(Math.ceil(b.open), 0, -44); }
+    if (b.open > 0) { ctx.fillStyle = '#ff9f43'; ctx.font = '700 12px "Chakra Petch", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(Math.ceil(b.open), 0, -34); }
     // ドローン
     for (const d of b.drones) {
       ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.a + Math.PI / 2);
-      ctx.fillStyle = d.lock ? '#ff4d4d' : '#ffd166';
+      ctx.fillStyle = d.lock ? '#ff4d4d' : '#ff9f43';
       ctx.beginPath(); ctx.moveTo(0, -DRONE_R); ctx.lineTo(DRONE_R, DRONE_R * 0.7); ctx.lineTo(0, DRONE_R * 0.3); ctx.lineTo(-DRONE_R, DRONE_R * 0.7); ctx.closePath(); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,' + (0.4 + 0.4 * Math.sin(now / 60 + d.a * 5)) + ')'; ctx.fillRect(-1.5, -1.5, 3, 3);
       ctx.restore();
     }
   } else if (b.type === 'pend') {
-    // 振り子(壊せない鉄の塊): 黒い鉄骨に警告の縞、ボルト留めの重り
-    const L = PEND_L;
+    // 時計の長針(壊せない黒い鉄): 先に向かって細くとがる。根元の反対側に短い尾
     ctx.save(); ctx.rotate(b.armA);
-    ctx.fillStyle = '#0c0c10'; ctx.fillRect(14, -7, L - 14, 14);
-    ctx.fillStyle = '#2b2f38'; ctx.fillRect(16, -5, L - 18, 10);
-    ctx.fillStyle = '#4a505c'; ctx.fillRect(16, -5, L - 18, 2);
-    for (let x = 26; x < L - 18; x += 18) { ctx.fillStyle = '#6b7180'; ctx.beginPath(); ctx.arc(x, 0, 1.6, 0, TAU); ctx.fill(); }
-    // 重り
-    ctx.translate(L, 0);
-    ctx.fillStyle = '#0c0c10'; ctx.fillRect(-16, -24, 32, 48);
-    ctx.fillStyle = '#3a3f4a'; ctx.fillRect(-14, -22, 28, 44);
-    ctx.save(); ctx.beginPath(); ctx.rect(-14, -8, 28, 16); ctx.clip();
-    ctx.fillStyle = '#ffd166'; ctx.fillRect(-14, -8, 28, 16);
-    ctx.fillStyle = '#1a1a1a'; for (let x = -30; x < 30; x += 10) { ctx.beginPath(); ctx.moveTo(x, -8); ctx.lineTo(x + 5, -8); ctx.lineTo(x + 21, 8); ctx.lineTo(x + 16, 8); ctx.closePath(); ctx.fill(); }
-    ctx.restore();
-    ctx.fillStyle = '#8b93a7'; for (const [x, y] of [[-9, -17], [9, -17], [-9, 17], [9, 17]]) { ctx.beginPath(); ctx.arc(x, y, 2.2, 0, TAU); ctx.fill(); }
+    const L = PEND_L;
+    ctx.fillStyle = '#0c0c10';
+    ctx.beginPath(); ctx.moveTo(-36, 0); ctx.lineTo(-30, -8); ctx.lineTo(12, -8); ctx.lineTo(L - 22, -4.5); ctx.lineTo(L + 4, 0); ctx.lineTo(L - 22, 4.5); ctx.lineTo(12, 8); ctx.lineTo(-30, 8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#2b2f38';
+    ctx.beginPath(); ctx.moveTo(-33, 0); ctx.lineTo(-28, -6); ctx.lineTo(12, -6); ctx.lineTo(L - 22, -3); ctx.lineTo(L, 0); ctx.lineTo(L - 22, 3); ctx.lineTo(12, 6); ctx.lineTo(-28, 6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ff7a45'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(L - 16, 0); ctx.stroke();
+    ctx.fillStyle = '#6b7180'; for (const x of [-26, 30, 60]) { ctx.beginPath(); ctx.arc(x, 0, 1.6, 0, TAU); ctx.fill(); }
+    if (b.glow > 0) { ctx.fillStyle = 'rgba(255,122,69,' + (0.3 + 0.6 * b.glow) + ')'; ctx.beginPath(); ctx.arc(L - 6, 0, 5 + 3 * b.glow, 0, TAU); ctx.fill(); } // 動く前に針の先が光る
     ctx.restore();
     // 中心の軸(弱点)
-    ctx.fillStyle = '#0c0c10'; ctx.beginPath(); ctx.arc(0, 0, 21, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#0c0c10'; ctx.beginPath(); ctx.arc(0, 0, 20, 0, TAU); ctx.fill();
     const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 16);
     g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, hit ? '#ffffff' : '#4cc9f0'); g.addColorStop(1, '#1b6f8a');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.fill();
