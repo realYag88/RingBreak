@@ -182,7 +182,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
     <li>舵輪を回すと、ギアでつながったパドルが回ります。</li>
     <li>球は外側へ引っぱられます。</li>
     <li>ブロックは一定時間で増え、赤い線に届くと残機が1つ減ります。</li>
-    <li>経験値の粒を拾うとレベルアップして装備を1つ選べます。</li>
+    <li>経験値の粒を拾うとレベルアップして装備を1つ選べます。ENDLESSで持てる装備は3種類までで、4種類目を選ぶと今の装備と入れ替えになります。</li>
     <li>右上の歯車から、ギアの感度(1倍〜2倍)とギアのサイズ(標準・大きい舵輪)を変えられます。</li>
     <li>右上のトロフィーから、達成した記録の一覧を見られます。</li>
   </ul>
@@ -241,12 +241,15 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #cards{display:flex;flex-direction:column;gap:10px;width:100%;max-width:360px}
 .card{border-radius:16px;text-align:left;padding:12px 16px;min-width:0;width:100%;display:grid;gap:2px;font-size:15px;font-weight:500;border:1.5px solid #3a4050;background:#151820}
 .card b{font-size:18px;color:var(--acc)}
+.card b em{font-style:normal;font-size:11px;font-weight:700;color:#1a0d06;background:#ffd166;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:3px}
+.card.back{border-style:dashed;background:transparent}
+.card.back b{color:#ece8e1}
 .card span{opacity:.75;font-size:14px}
 .card:hover,.card:focus-visible{border-color:var(--acc)}
 </style>
 <div id="lvup" class="screen">
   <p class="big" id="lvTitle">LEVEL UP</p>
-  <p class="sub">装備を1つ選んでください</p>
+  <p class="sub" id="lvSub">装備を1つ選んでください</p>
   <div id="cards"></div>
 </div>
 
@@ -314,6 +317,12 @@ const CFG = {
   RING_INTERVAL: 14,   // 新しいリングが生まれる間隔(秒)
   INTERVAL_DEC: 0.2,   // 1本生まれるごとに縮む秒数
   INTERVAL_MIN: 6,     // 間隔の最短
+  LATE_START: 600,     // ENDLESS: この秒数を過ぎたら、間隔の最短をさらに縮めていく
+  LATE_STEP: 30,       // ENDLESS: 縮める間隔(秒)
+  LATE_DEC: 0.3,       // ENDLESS: 1回で縮める量(秒)
+  LATE_MIN: 2.5,       // ENDLESS: 縮めたときの最短
+  EQ_SLOTS: 3,         // ENDLESS: 持てる装備の種類の上限
+  SCORE_PICK: 500,     // ENDLESS: 装備が最大のときに選べる「スコア+」の量
   PUSH_SPEED: 2,       // リングが押し出される速さ(本/秒)
   HP_PER_MIN: 1,       // 1分ごとに新しいリングの硬さが上がる量(ENDLESSのみ)
   HARD_RATE: [0, 0.1, 0.15, 0.2], // STAGEで硬さ2のブロックが混ざる確率(ステージ1〜4)
@@ -390,7 +399,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.1.2';
+const VERSION = 'v1.2.0';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -621,7 +630,9 @@ function outerRing() {
 }
 const ringInterval = () => mode === 'stage'
   ? Math.max(CFG.INTERVAL_MIN * 0.85, (CFG.RING_INTERVAL - CFG.INTERVAL_DEC * ringsSpawned) * (1 - 0.1 * (stage - 1)))
-  : Math.max(CFG.INTERVAL_MIN, CFG.RING_INTERVAL - CFG.INTERVAL_DEC * ringsSpawned);
+  : Math.max(endlessMin(), CFG.RING_INTERVAL - CFG.INTERVAL_DEC * ringsSpawned);
+// ENDLESSの間隔の最短。10分を過ぎたら30秒ごとに縮めて、いずれ押し切られるようにする
+const endlessMin = () => elapsed < CFG.LATE_START ? CFG.INTERVAL_MIN : Math.max(CFG.LATE_MIN, CFG.INTERVAL_MIN - CFG.LATE_DEC * (1 + Math.floor((elapsed - CFG.LATE_START) / CFG.LATE_STEP)));
 
 // ===== 進行 =====
 function readyBall() {
@@ -703,22 +714,60 @@ function levelUp() {
   showPicks('LEVEL ' + level);
 }
 // 装備の3択を出す(レベルアップとボス撃破の報酬で共通)
+const shuf = a => a.sort(() => Math.random() - 0.5);
+const owned = () => EQ_KEYS.filter(k => eq[k] > 0);
+// ENDLESSで装備の種類が上限に達しているか
+const slotsFull = () => mode === 'endless' && owned().length >= CFG.EQ_SLOTS;
+let curPicks = [];
 function showPicks(title) {
   state = 'levelup';
-  // 最大でない装備から3つ。足りなければ残機+1を混ぜる
-  const pool = EQ_KEYS.filter(k => eq[k] < EQUIP[k].max).sort(() => Math.random() - 0.5);
-  const picks = pool.slice(0, 3);
-  while (picks.length < 3 && !picks.includes('life')) picks.push('life');
+  let picks;
+  if (mode === 'endless') {
+    // ENDLESS: 持っている装備の強化と、まだ持っていない装備を混ぜて3つ
+    const up = shuf(owned().filter(k => eq[k] < EQUIP[k].max)), fresh = shuf(EQ_KEYS.filter(k => !eq[k]));
+    if (!up.length && slotsFull()) {
+      // 持っている3種類がすべて最大なら、入れ替え用の装備1つと「残機+1」「スコア+」
+      picks = [fresh[0], 'life', 'score'];
+    } else {
+      picks = [];
+      if (up.length) picks.push(up.shift());
+      if (fresh.length) picks.push(fresh.shift());
+      picks.push(...shuf([...up, ...fresh]).slice(0, 3 - picks.length));
+      if (picks.length < 3) picks.push('life');
+      if (picks.length < 3) picks.push('score');
+    }
+    picks = shuf(picks);
+  } else {
+    // STAGE: 最大でない装備から3つ。足りなければ残機+1を混ぜる
+    picks = shuf(EQ_KEYS.filter(k => eq[k] < EQUIP[k].max)).slice(0, 3);
+    while (picks.length < 3 && !picks.includes('life')) picks.push('life');
+  }
+  curPicks = picks;
   $('lvTitle').textContent = title;
-  $('cards').innerHTML = picks.map((k, i) => {
-    if (k === 'life') return '<button class="card" data-k="life"><b>残機+1</b><span>残機を1つ増やす(最大' + CFG.MAX_LIVES + ')</span></button>';
-    const d = EQUIP[k], nl = eq[k] + 1;
-    return '<button class="card" data-k="' + k + '"><b>' + d.name + ' Lv' + nl + '</b><span>' + d.desc(nl) + '</span></button>';
-  }).join('');
+  renderPicks();
   show('lvup');
+}
+function renderPicks() {
+  $('lvSub').textContent = slotsFull() ? '装備を1つ選んでください(持てるのは' + CFG.EQ_SLOTS + '種類まで)' : '装備を1つ選んでください';
+  $('cards').innerHTML = curPicks.map(k => {
+    if (k === 'life') return '<button class="card" data-k="life"><b>残機+1</b><span>残機を1つ増やす(最大' + CFG.MAX_LIVES + ')</span></button>';
+    if (k === 'score') return '<button class="card" data-k="score"><b>スコア+' + CFG.SCORE_PICK + '</b><span>スコアを' + CFG.SCORE_PICK + '点増やす</span></button>';
+    const d = EQUIP[k], nl = eq[k] + 1, swap = !eq[k] && slotsFull();
+    return '<button class="card" data-k="' + k + '"><b>' + d.name + ' Lv' + nl + (swap ? ' <em>入れ替え</em>' : '') + '</b><span>' + d.desc(nl) + '</span></button>';
+  }).join('');
+}
+// 4種類目を選んだ時: 外す装備を選ぶ
+let swapAt = 0;
+function renderSwap(k) {
+  swapAt = performance.now(); // 続けてタップしても、すぐ下の装備を外さないようにする
+  $('lvSub').textContent = EQUIP[k].name + 'と入れ替える装備を選んでください(外した装備はレベル0に戻ります)';
+  $('cards').innerHTML = owned().map(q => '<button class="card" data-drop="' + q + '" data-new="' + k + '"><b>' + EQUIP[q].name + ' Lv' + eq[q] + ' を外す</b><span>' + EQUIP[q].desc(eq[q]) + '</span></button>').join('')
+    + '<button class="card back" data-cancel="1"><b>やめる</b><span>選び直す</span></button>';
 }
 function pickEquip(k) {
   if (k === 'life') lives = Math.min(lives + 1, CFG.MAX_LIVES);
+  else if (k === 'score') score += CFG.SCORE_PICK;
+  else if (!eq[k] && slotsFull()) { renderSwap(k); return; }
   else eq[k] = Math.min(eq[k] + 1, EQUIP[k].max);
   if (EQ_KEYS.every(q => eq[q] >= EQUIP[q].max)) unlock('fullEq');
   show(null);
@@ -735,7 +784,10 @@ function resumeReady() {
 }
 $('cards').addEventListener('click', e => {
   const b = e.target.closest('.card');
-  if (b) pickEquip(b.dataset.k);
+  if (!b) return;
+  if (b.dataset.cancel) { renderPicks(); return; }
+  if (b.dataset.drop) { if (performance.now() - swapAt < 300) return; eq[b.dataset.drop] = 0; pickEquip(b.dataset.new); return; }
+  pickEquip(b.dataset.k);
 });
 
 function updateOrbs(dt) {
