@@ -422,11 +422,11 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.4.0';
+const VERSION = 'v1.5.0';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
-    const t = { kraken: 'kraken', pulse: 'emp', monolith: 'block', tri: 'cores', splitter: 'split', hive: 'hive', pendulum: 'pend', divider: 'div' }[new URLSearchParams(location.search).get('test')];
+    const t = { kraken: 'kraken', pulse: 'emp', monolith: 'block', tri: 'cores', splitter: 'split', hive: 'hive', pendulum: 'pend', divider: 'div', shark: 'shark', whale: 'whale', angler: 'angler' }[new URLSearchParams(location.search).get('test')];
     return t ? { type: t } : null;
   } catch (e) { return null; }
 })();
@@ -1032,8 +1032,8 @@ function blast(x, y, except) {
 function stepBall(ball, h) {
   const r = Math.hypot(ball.x, ball.y);
   if (r > 0.001) {
-    ball.vx += CFG.GRAVITY * ball.x / r * h;
-    ball.vy += CFG.GRAVITY * ball.y / r * h;
+    ball.vx += CFG.GRAVITY * gravMul * ball.x / r * h;
+    ball.vy += CFG.GRAVITY * gravMul * ball.y / r * h;
   }
   ball.x += ball.vx * h;
   ball.y += ball.vy * h;
@@ -1435,7 +1435,7 @@ function flushStats(played) {
 }
 function troOnBossDown(b) {
   if (mode !== 'stage') return;
-  if (b.type === 'kraken') { unlock('clear'); if (elapsed <= 600) unlock('speedClear'); }
+  if (isFinal(b.type)) { unlock('clear'); if (elapsed <= 600) unlock('speedClear'); }
   else { unlock('firstBoss'); if (stage >= 3) unlock('threeBoss'); if (b.ft <= 30) unlock('quickBoss'); }
   if (stageLost === 0) unlock('noLoss');
   if (bossHurt === 0) unlock('noHit');
@@ -1780,9 +1780,26 @@ const KRAKEN_HEAD = {"w": 68, "h": 63, "eyeX": -0.07, "eyeY": 9.55, "data": "dat
 const krakenImg = new Image();
 krakenImg.src = KRAKEN_HEAD.data;
 const STAGE_BG = [['#1d2030', '#101219'], ['#14262b', '#0b1518'], ['#241b33', '#110c1a'], ['#2e1719', '#160a0b']];
-const BOSS_NAME = { emp: 'パルスコア', block: 'モノリス', cores: 'トライコア', split: 'スプリッター', hive: 'ハイヴ', pend: 'ペンデュラム', div: 'ディバイダー', kraken: 'クラーケン' };
+const BOSS_NAME = { emp: 'パルスコア', block: 'モノリス', cores: 'トライコア', split: 'スプリッター', hive: 'ハイヴ', pend: 'ペンデュラム', div: 'ディバイダー', kraken: 'クラーケン', shark: 'メカシャーク', whale: 'メカホエール', angler: 'メカアングラー' };
 const MID_BOSSES = ['emp', 'block', 'cores', 'split', 'hive', 'pend', 'div']; // 1回のプレイでこの中から3体
-const BOSS_COL = { emp: '#4cc9f0', block: '#ff7a45', cores: '#f72585', split: '#7fc8f5', hive: '#ff9f43', pend: '#8b93a7', div: '#c46bff', kraken: '#e0b04c' };
+const FINALS = ['kraken', 'shark', 'whale', 'angler']; // ラスボス(上から吊られて降りてくる)
+const isFinal = t => FINALS.includes(t);
+// ラスボスのドット絵(フィギュアの絵を切り抜いたもの)
+const FIG = {"shark": {"w": 40, "h": 92, "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAABcCAYAAAAcTfe6AAAI2ElEQVR4Xs2bS2xUVRjHv2mHzsxth75pSaEtUMDhIS/lISHEKIlhZ3zEhRs3JrJ1YVy4cmFcuMVETdyICYlu2WB8hBAg0JaXVLBIaan0MdNSZpiZlrZj/ufOd3rm9sz03nNvGn/JTcu0c+ff75zveS5EAVJX11DAFeAtqSqom0HYh2+fpJMnXhXfB3XfQASyuIHHUzSRTAYqMhzUX/poJke57DN6PDFJhWhtULf1b0G2HniaztDs7ByNDQ8FZsVAlhjW21AfEyIjkRrxFUsdBL4EwnpwChb3LJcTmmBFWPPY0cO+HcaXQJDO5ijc2i2s6AR70i++BcatGLXs3CGE6vAbdowFsnN09yRoezQil5bBcs/nsr73orFAsD2xW1ivM/GisKST7Pwi5TNpOnDEfC/6Eng/mZbWY+AgKnOFEIXy5nvRSCB77/zkkNAyPHBTfI3Rc3FxqFnMPxOXH3xlEngvuNjbL74uRmqFBRemU7bgpkY/2gRGFgTstRB39MA+EQvbO7vp3Xfeo+amRuro6JDi4CymGAuEU2CJIU4FTpMrVFE+l6X1XZspGrNofmHBVJ+5QA7Q8GCAQH1o737xPZYZIkHjunaamU7RS/t2G2UVzxaEg5z66BRNT4wJa4G7+VmthZBJcGFvmi6zZ4Hg1s0+ET6cQPCJfS9LKzKNVpQeJaeNltlI4D9DQ9TW1qb9wPP9V5e9Hq6upoVsevUE7tmREE7CKY5J/nlHfs+xMGbVUjhm0fauJa/2glEcbCtkaTxkSQepHx+h8UyOxq/3EeEqOkoQGAnUgXTWd+2a+NH6zq6SlAcrTmdWcYkHcyFZpDLw0kjY/nurZp+JlAe4JozWxY0MamTB7OLyz0IwbmluKPkBRGP/+SlcjbwYcB72wt4XtngO1q4FrjQ1qNOsRTRkpzjsQTCZtisbL429qyXm6rl3dIoOdDSJr07mo9hjdhWDzIF9yPASIwU2WmuKLzcUMpkny6O9gxUtyLUfpgbwVORcXQEKK0WidlUdC2k2KZEI1vlcXlwQ6saSFQWyOC6tMDW4cWfAy7YrYQaN/fy8eM2tyLICVXHwWvbc2phtpS0tZmFDBSIbqhcqWlIrEOK+OPW+vJdVReJidJWJrmlS4fdwrFT54PVDZUUuEwhxZ777lmqal3KnM+6hW0PDhF6E+xGA4pT3oVMcF628xCCifHq5EFQiEOIuXLwi7817D9ZziuSGCcy0bZTvmc0vNfAZe7sJUNFUAn+0TqQUyOJUiwDef/BchImpJzOyU+NCFcUC47RgOK/Pwar1GJ3IEguq4uZSo+J9sB7EyT0UqRFLiXDjLLfQh8CCqhWlBWNWRQsyzv5FCOR954RLdmmd4miNl8tZ6rfEl0Rksoh35bu5WX2oFKhLLS2ofpiux4AFOMQwbMH2rh75GoThKszmxWvqPoQH67zYiWrFKljvq88+Eb+j7ql79/4W2WF3syUvLvPdLpdYnTDJD4zGouLC/lP34MDoeIlG9DuHE91iZWUu5o0+RiT239WH43T77yG64PjzWlqaxCs8tNQB64UiUbnkWGreFtNZ1ImlHj06mZLONeeYb5cUC+wYZ3+9JMQ5k7mb3MlLy2CJ4VQqzvuOEBUarTzVWVGKRWvtKLHGfo/cg4hlnfuP08+XbtD1v+4vuwnT3rhWeLRuoqrCQtUyzGps1locgmFZ7F0eNiXTtoMJgcgK4MzZH+la/62y4nAjWJbrPB2qd6oOAkZHxyre217+UqQFx34/R+fO/1b2BipTz0M09egBDff9UVYkC4VI7D838xkYYPDRRMk9w3jx9NenxdGVmwISqHsEjD0cFF/XNLVjPeQHwDl4eLRSqmNskST1CCdxK4ypitZSvlBFDyamqKYoDvTECoTGEwXB2pqwzCj4ffIw4VL1uCr5V4L3MINg/HRunkLZvAgfsLgdtr1jJLAmtPww89+RYUo3t4oADHGcMXR52Qsr9iRO2JMBQg1bD05wu79Xm2MRPnR1ohuMLAjiza0l91fHcWw9xMIM0p0VJXin170OPFuQnerCxcslAnXLDiBuJJk2EmcskNGdaKIYAPBk5OP6MtnDLUYWZJDyUPrrOjyEGVhPN4n1gj+BxdiGevCVPfa8Gq0kPBnWw4Sh3NK7xZdA9mSAcztMUbHElaplrxh7MVBL/3qi4nxmCcxn8mXGIG4xtiBCBsoyoHZ1TkzDC2MscLUwFsgHOsCZi9lZkEH8PrdgLJBRY6E6s6ltbhUejfTnByOBqvUgSpw8pUZlUSq6tkiNCNYYuW1sibvqZ3R4FqiKE54csyidmhT9DPoP7uhURseT1LNhnZFIzwJ1YKYCEh1tMgY6Hw1ITa3iWZ0KmnvuxNY06Ls24GxH3RKIBXXwHMcvRpkExQGc4tPTP4jP37W1WzvPWay2n6fBmNcUzwKRQT7+/EvZdanTBvVwhwdNokgtPvBoUrB6FgicH4SSCulOfd7t3uAD+XsmwhjfexAfDjG6bBIEvgUyPLNGcC43gzEhMIF990eESDRMrfH/0SOiDB5oRBuKgpUDdxAEZsF4a5t4LKDaipc4iF8CEQhH6b10ueQ0KigCEcisdBxmQiAC1QoHKQ6Zxc242A2+BfJhNx4yQ/G6ubvb9SzQDb4FguNvvCmGmFxRH9y1nbb1bArEir4EOotXIJ5ISuymtfG6QJbal0CApeURMOIfTkhR6bx1ZE/FozC3GAtUT6gARFlh+3YYDYNtiZ2+l9pYIMBMhq0HYEE11Bzb2uH7IVsjgWw9iLs7cEueUGHfOZ9I92tFI4EAJ1MQ9/xJShw84mInUZf5tcMH5X9CMMFYII5iIU4Fp1Q4DHKyfl3puNgLngWqy6uybdtW+U+EmU3r7FNROM/+LRtXty/G8vLJKPj+lyuigULRUOxZSp4agVh+Ktgrni2ogj4Y4lgY/4xFQjQ/3uI8rXeLkUA0SIh13/x0ruLpJQsFHCO9YiQQoMR3C6zoPFdxi5FAdHCVzpVV2IqJ9bbTrAomtZ7Je8B/UbOXBOncRzEAAAAASUVORK5CYII="}, "whale": {"w": 92, "h": 73, "data": "data:image/png;base64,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"}, "angler": {"w": 60, "h": 41, "data": "data:image/png;base64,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"}};
+const figImg = {};
+for (const k in FIG) { figImg[k] = new Image(); figImg[k].src = FIG[k].data; }
+// 倒したラスボス(この端末)。1回目は必ずクラーケン、その後はまだ倒していないものを優先
+const FINAL_KEY = 'caprame-ringbreak-finals';
+let finalsBeaten = [];
+try { finalsBeaten = JSON.parse(localStorage.getItem(FINAL_KEY)) || []; } catch (e) {}
+function pickFinal() {
+  if (!finalsBeaten.includes('kraken')) return 'kraken';
+  const rest = FINALS.filter(t => !finalsBeaten.includes(t));
+  const pool = rest.length ? rest : FINALS;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+let finalType = 'kraken', gravMul = 1; // gravMul: 外向きの重力の倍率(クジラの吸い込みで一瞬だけマイナス)
+const BOSS_COL = { emp: '#4cc9f0', block: '#ff7a45', cores: '#f72585', split: '#7fc8f5', hive: '#ff9f43', pend: '#8b93a7', div: '#c46bff', kraken: '#e0b04c', shark: '#b1a8ab', whale: '#4fb3a9', angler: '#4cf0ff' };
 // 倒したボスと、終わった時のボスを1行で(ランキング・自分の記録・記録カード)
 function bossLine(bosses, lost) {
   const nm = k => BOSS_NAME[k] ? '<span class="bn"><i style="background:' + (BOSS_COL[k] || '#888') + '"></i>' + BOSS_NAME[k] + '</span>' : '';
@@ -1799,7 +1816,9 @@ const SPLIT_VANISH = 0.5; // 3段階目に当てた時、2つに分かれずに�
 const SPLIT_POT = [29, 7, 2, 1];
 const HIVE_OR = 72, DRONE_R = 7, PEND_L = 118, DIV_OFF = 64, HIVE_OPEN = 12; // ハイヴのドローンが回る半径・ドローンの半径 / 振り子の長さ / ディバイダーの本体と壁の距離
 const KR = { W: 108, HR: 40 }; // クラーケン(中央): 頭を描く幅、頭の当たり判定の半径
-const TEN_N = 7, TEN_L = 12, TEN_R = 4, GRIP_T = 3; // 触手: 節の数・長さ・太さ、リングをつかんでいる秒数
+const TEN_N = 7, TEN_L = 12, TEN_R = 4, GRIP_T = 1.8; // 触手: 節の数・長さ・太さ(使わない)、リングをつかんでいる秒数
+const TEN_W0 = 12, TEN_W1 = 3; // 触手の太さ: 根元・先(先細り)
+const tenW = j => TEN_W0 + (TEN_W1 - TEN_W0) * j / TEN_N;
 const EB_R = 4;
 let rewardPending = false; // ボス撃破の報酬を選んだら次のステージへ
 let mode = 'endless', stage = 1, stageReached = 1, phase = 'rings', boss = null, midOrder = [];
@@ -1811,7 +1830,7 @@ function resetStageVars() {
   stage = 1; stageReached = 1; phase = 'rings'; boss = null; clearTime = 0; rewardPending = false;
   ebullets = []; warns = []; pulses = []; fx = []; invuln = 0; cut = null; banner = null; shake = 0; gearOpen = 0;
   midOrder = shuffle(MID_BOSSES.slice()).slice(0, 3); // 中ボスは7体から3体をランダムに
-  runBosses = [];
+  runBosses = []; finalType = pickFinal(); gravMul = 1;
 }
 function showBanner(text, sub, t) { banner = { text, sub: sub || '', t: t || 1.6, max: t || 1.6 }; }
 function sparks(x, y, n, col, sp) {
@@ -1832,14 +1851,14 @@ function startBossIntro() {
   phase = 'boss';
   lives = Math.max(lives, 3); // ボス戦の始めに残機を最低3まで回復
   bossHurt = 0;
-  const type = TEST ? TEST.type : stage < 4 ? midOrder[stage - 1] : 'kraken';
+  const type = TEST ? TEST.type : stage < 4 ? midOrder[stage - 1] : finalType;
   sfx('burst');
   for (const b of blocks) b.flash = 0.5;
   orbs = []; capsules = []; shots = []; bursts = []; ebullets = []; warns = []; pulses = [];
   omni = 0;
   balls = [{ x: 0, y: 0, vx: 0, vy: 0, trail: [], pierce: 0 }];
   stickBall();
-  cut = { kind: 'in', t: 0, type, broke: false, end: type === 'kraken' ? 3.4 : 1.8 };
+  cut = { kind: 'in', t: 0, type, broke: false, end: isFinal(type) ? 3.4 : 1.8 };
   state = 'cut';
   shake = 0.3;
 }
@@ -1871,9 +1890,22 @@ function makeBoss(type) {
     // 盤面を貫く壁がゆっくり回る。本体は壁の片側にいて、ときどき反対側へ移る
     b.hp = b.max = Math.round(10 * k);
     b.rot = Math.PI / 2; b.side = 1; b.mv = 0; b.cx = 0; b.cy = 0;
+  } else if (type === 'shark') {
+    // アームの先で中心の周りを回る。全身が弱点
+    b.hp = b.max = 90; b.y = -420;
+    b.phi = -Math.PI / 2; b.r = SHARK_OR; b.face = 0; b.dash = null; b.vort = 0; b.vwarn = 0; b.grow = 1;
+  } else if (type === 'whale') {
+    // 体はほぼ装甲。吸い込んだ後に口が開き、中のコアが弱点
+    b.hp = b.max = 60; b.y = -420;
+    b.rot = 0; b.mouth = 0; b.mouthT = 0; b.inhale = 0; b.iwarn = 0; b.grow = 1;
+  } else if (type === 'angler') {
+    // 盤面が暗くなる。体の周りを回るチョウチンが弱点
+    b.hp = b.max = 70; b.y = -420;
+    b.la = -Math.PI / 2; b.face = -Math.PI / 2; b.off = 0; b.bite = null; b.glow = 0; b.flashT = 0; b.decoys = []; b.decoyDone = false; b.dark = 0; b.grow = 1;
   } else {
     b.hp = b.max = 100; b.y = -420;
     b.ten = [0, 1, 2, 3, 4, 5].map(i => ({ i, mode: 0, mt: 0, ext: 0, pts: [] }));
+    b.grow = 0; // 触手の伸び具合(降りてくる間は0、着地してから生える)
   }
   return b;
 }
@@ -1902,6 +1934,12 @@ function bounceRect(ball, cx, cy, hw, hh, rot) {
   if (vn < 0) { ball.vx -= 2 * vn * nx; ball.vy -= 2 * vn * ny; }
   return true;
 }
+const SHARK_OR = 72, SHARK_L = 50, SHARK_W = 11; // サメ: 回る半径・体の半分の長さ・体の太さ(半分)
+const WHALE_S = 1.5, ANG_S = 1.6, ANG_LR = 82; // クジラ・アンコウの絵の倍率、チョウチンが回る半径
+const sharkPos = b => [Math.cos(b.phi) * b.r, b.y + Math.sin(b.phi) * b.r];
+const whaleMouth = b => { const a = b.rot + Math.PI / 2, d = 44; return [Math.cos(a) * d, b.y + Math.sin(a) * d]; };
+const angLamp = (b, a) => [Math.cos(a) * ANG_LR + Math.cos(b.face) * b.off, b.y + Math.sin(a) * ANG_LR + Math.sin(b.face) * b.off];
+const angBody = b => [Math.cos(b.face) * b.off, b.y + Math.sin(b.face) * b.off];
 const krEye = () => [KRAKEN_HEAD.eyeX * KR.W / KRAKEN_HEAD.w, boss.y + KRAKEN_HEAD.eyeY * KR.W / KRAKEN_HEAD.w];
 const krGrips = () => boss && boss.type === 'kraken' && phase === 'boss' ? boss.ten.filter(t => t.mode === 2) : [];
 // 印のついたパドルが、つかまれている場所に重ならないようにする(重なる手前で止める)
@@ -1921,7 +1959,7 @@ function constrainPaddle() {
 }
 function bossCenter() {
   if (!boss) return [0, 0];
-  return boss.type === 'kraken' ? [0, boss.y] : [0, 0];
+  return isFinal(boss.type) ? [0, boss.y] : [0, 0];
 }
 
 // 見た目の動き(回転・触手)。発射前やカットシーン中も動かす
@@ -1956,8 +1994,38 @@ function updateBossAnim(dt) {
     if (b.mv > 0) off = b.side * DIV_OFF * (1 - 2 * easeInOut(1 - b.mv / 0.5)); // 反対側へ移る途中
     const pa = b.rot + Math.PI / 2;
     b.cx = Math.cos(pa) * off; b.cy = Math.sin(pa) * off;
+  } else if (b.type === 'shark') {
+    const low = b.hp < b.max * 0.5;
+    if (!b.dash) { b.phi += (low ? 0.95 : 0.65) * dt; b.face += (wrap(b.phi + Math.PI / 2 - b.face)) * Math.min(1, dt * 8); }
+    else {
+      const d = b.dash; d.t += dt;
+      if (d.ph === 'aim') { const da = wrap(paddleA - b.phi); b.phi += clamp(da, -2.4 * dt, 2.4 * dt); b.face += wrap(b.phi - b.face) * Math.min(1, dt * 8); }
+      else if (d.ph === 'lock') b.face += wrap(b.phi - b.face) * Math.min(1, dt * 10);
+      else if (d.ph === 'out') b.r = SHARK_OR + (CFG.PADDLE_R - 22 - SHARK_OR) * easeOut(Math.min(1, d.t / 0.22));
+      else if (d.ph === 'back') b.r = CFG.PADDLE_R - 22 - (CFG.PADDLE_R - 22 - SHARK_OR) * easeInOut(Math.min(1, d.t / 0.5));
+    }
+  } else if (b.type === 'whale') {
+    b.rot += 0.22 * dt;
+    b.mouth += ((b.mouthT > 0 || b.inhale > 0 ? 1 : 0) - b.mouth) * Math.min(1, dt * 5);
+  } else if (b.type === 'angler') {
+    b.la += (b.hp < b.max * 0.5 ? 1.0 : 0.7) * dt;
+    if (!b.bite) b.face += wrap(b.la - b.face) * Math.min(1, dt * 4);
+    else {
+      const d = b.bite; d.t += dt;
+      if (d.ph === 'aim') b.face += wrap(d.a - b.face) * Math.min(1, dt * 6);
+      else if (d.ph === 'out') b.off = (CFG.PADDLE_R - 60) * easeOut(Math.min(1, d.t / 0.2));
+      else if (d.ph === 'back') b.off = (CFG.PADDLE_R - 60) * (1 - easeInOut(Math.min(1, d.t / 0.5)));
+    }
+    for (const dc of b.decoys) dc.a += (b.hp < b.max * 0.5 ? 1.0 : 0.7) * dt;
+    // 暗さ: 着地してから暗くなり、閃光で一瞬明るくなる
+    const target = (!cut || cut.land) && !(cut && cut.kind === 'down') ? 1 : 0;
+    b.dark += (target - b.dark) * Math.min(1, dt * 2);
+    if (b.flashT > 0) b.flashT -= dt;
   } else {
     b.rot += (b.hp < b.max * 0.5 ? 0.7 : 0.35) * dt; // 体力が半分を切ると速く回る
+    // 触手: 着地してから0.6秒で生え、退場の時は先に引っ込む
+    if (cut && cut.kind === 'down') b.grow = Math.max(0, b.grow - dt / 0.4);
+    else if (!cut || cut.land) b.grow = Math.min(1, b.grow + dt / 0.6);
     for (const tn of b.ten) {
       if (tn.mode > 0) {
         tn.mt += dt;
@@ -1972,10 +2040,11 @@ function updateBossAnim(dt) {
       let x = ax, y = ay;
       for (let j = 0; j < TEN_N; j++) {
         const dir = a + 0.1 * j + 0.18 * Math.sin(b.t * 1.7 + j * 0.6 + tn.i);
-        x += Math.cos(dir) * TEN_L; y += Math.sin(dir) * TEN_L;
+        const L = TEN_L * clamp(b.grow * TEN_N - j, 0, 1); // 根元から順に伸びる
+        x += Math.cos(dir) * L; y += Math.sin(dir) * L;
         pts.push([x, y]);
       }
-      if (tn.ext > 0) {
+      if (tn.ext > 0 && b.grow >= 1) {
         const e = easeOut(clamp(tn.ext, 0, 1));
         for (let j = 1; j <= TEN_N; j++) {
           const sx = ax + (tn.tx - ax) * j / TEN_N, sy = ay + (tn.ty - ay) * j / TEN_N;
@@ -2042,6 +2111,37 @@ function bossAttack(b) {
     } });
   }
   else if (b.type === 'pend') { /* 攻撃はなし(針だけ) */ }
+  else if (b.type === 'shark') {
+    if (b.dash) return;
+    const k = b.cyc % 3;
+    if (k === 0) b.dash = { ph: 'aim', t: 0, n: b.hp < b.max * 0.5 ? 2 : 1 };
+    else if (k === 1) { const [x, y] = sharkPos(b); aimed(x, y, 3, 0.25, 165); }
+    else { b.vwarn = 0.8; } // 渦(0.8秒予告してから3秒)
+  }
+  else if (b.type === 'whale') {
+    if (b.inhale > 0 || b.iwarn > 0) return;
+    if (b.cyc % 2 === 0) b.iwarn = 1.0; // 吸い込み(1秒予告)
+    else {
+      // 潮吹き: 頭の上から水の弾。落ちる場所に赤い帯
+      const n = b.hp < b.max * 0.5 ? 5 : 3, ox = Math.cos(b.rot - Math.PI / 2) * 40, oy = b.y + Math.sin(b.rot - Math.PI / 2) * 40;
+      for (let i = 0; i < n; i++) {
+        const a = i === 0 ? paddleA : paddleA + (i % 2 ? 1 : -1) * (0.7 + Math.random() * 1.4);
+        const tx = Math.cos(a) * CFG.PADDLE_R, ty = Math.sin(a) * CFG.PADDLE_R, d = Math.hypot(tx - ox, ty - oy), T = 1.1;
+        warns.push({ kind: 'arc', a, half: 0.18, t: T, max: T, fire: () => {} });
+        ebullets.push({ x: ox, y: oy, vx: (tx - ox) / d * d / T, vy: (ty - oy) / d * d / T, water: true });
+      }
+      sfx('ring');
+    }
+  }
+  else if (b.type === 'angler') {
+    if (b.bite) return;
+    if (b.cyc % 2 === 0) {
+      // 噛みつき: パドルの方へ顎を向け、赤い帯の予告の後に突っ込む
+      const a = paddleA;
+      b.bite = { ph: 'aim', t: 0, a };
+      warns.push({ kind: 'arc', a, half: 0.3, t: 0.9, max: 0.9, fire: () => { if (boss === b && b.bite) { b.bite.ph = 'out'; b.bite.t = 0; } } });
+    } else b.glowT = 1.0; // 閃光(1秒かけて明るくなる)
+  }
   else if (b.type === 'div') {
     // 予告してから壁の反対側へ移り、移った先から弾を2発
     b.ghost = 0.8;
@@ -2065,6 +2165,9 @@ function attackInterval(b) {
   if (b.type === 'hive') return 2.0 / b.kf;
   if (b.type === 'pend') return 99;
   if (b.type === 'div') return 3.4 / b.kf;
+  if (b.type === 'shark') return b.hp < b.max * 0.5 ? 2.0 : 2.5;
+  if (b.type === 'whale') return b.hp < b.max * 0.5 ? 2.6 : 3.2;
+  if (b.type === 'angler') return b.hp < b.max * 0.5 ? 2.2 : 2.8;
   return b.hp < b.max * 0.5 ? 1.7 : 2.3;
 }
 function updateBossFight(dt) {
@@ -2084,6 +2187,47 @@ function updateBossFight(dt) {
       b.tick = 1.4 / (1 + 0.12 * (stage - 1));
       sfx('tick');
     }
+  } else if (b.type === 'shark') {
+    const d = b.dash;
+    if (d) {
+      if (d.ph === 'aim' && d.t >= 1.0) { d.ph = 'lock'; d.t = 0; warns.push({ kind: 'arc', a: b.phi, half: 0.28, t: 0.8, max: 0.8, fire: () => {} }); }
+      else if (d.ph === 'lock' && d.t >= 0.8) { d.ph = 'out'; d.t = 0; sfx('burst'); }
+      else if (d.ph === 'out' && d.t >= 0.22) {
+        d.ph = 'back'; d.t = 0; shake = 0.25; sfx('ring');
+        const [x, y] = sharkPos(b); sparks(x, y, 10, '#b1a8ab', 100);
+        if (Math.abs(wrap(paddleA - b.phi)) < 0.28 + arcNow() * 0.5) playerHit();
+        if (state !== 'play') return;
+      } else if (d.ph === 'back' && d.t >= 0.5) { b.r = SHARK_OR; if (d.n > 1) b.dash = { ph: 'aim', t: 0.4, n: d.n - 1 }; else b.dash = null; }
+    }
+    if (b.vwarn > 0) { b.vwarn -= dt; if (b.vwarn <= 0) b.vort = 3; }
+    if (b.vort > 0) {
+      // 渦: 球が回る向きに少し流される
+      b.vort -= dt;
+      for (const ball of balls) { const r = Math.hypot(ball.x, ball.y) || 1; ball.vx += -ball.y / r * 140 * dt; ball.vy += ball.x / r * 140 * dt; }
+    }
+  } else if (b.type === 'whale') {
+    if (b.iwarn > 0) { b.iwarn -= dt; if (b.iwarn <= 0) { b.inhale = 0.6; sfx('burst'); } }
+    if (b.inhale > 0) { b.inhale -= dt; gravMul = -1.6; if (b.inhale <= 0) { gravMul = 1; b.mouthT = 3; } } // 一瞬だけ重力が逆になる
+    if (b.mouthT > 0) b.mouthT -= dt;
+  } else if (b.type === 'angler') {
+    if (b.glowT > 0) {
+      b.glowT -= dt; b.glow = 1 - Math.max(0, b.glowT);
+      if (b.glowT <= 0) {
+        // 一瞬だけ全体が見え、遅い弾が輪になって広がる
+        b.glow = 0; b.flashT = 0.6; sfx('lvup');
+        const [lx, ly] = angLamp(b, b.la), n = b.hp < b.max * 0.5 ? 12 : 9;
+        for (let i = 0; i < n; i++) { const a = i * TAU / n + Math.random() * 0.2; ebullets.push({ x: lx, y: ly, vx: Math.cos(a) * 70, vy: Math.sin(a) * 70, glowB: true }); }
+      }
+    }
+    const d = b.bite;
+    if (d) {
+      if (d.ph === 'out' && d.t >= 0.2) {
+        d.ph = 'back'; d.t = 0; shake = 0.25; sfx('ring');
+        if (Math.abs(wrap(paddleA - d.a)) < 0.3 + arcNow() * 0.5) playerHit();
+        if (state !== 'play') return;
+      } else if (d.ph === 'back' && d.t >= 0.5) { b.off = 0; b.bite = null; }
+    }
+    if (!b.decoyDone && b.hp < b.max * 0.35) { b.decoyDone = true; b.decoys = [{ a: b.la + TAU / 3 }, { a: b.la - TAU / 3 }]; sfx('ring'); } // 偽のチョウチン
   } else if (b.type === 'div') {
     if (b.ghost > 0) b.ghost -= dt;
     if (b.mv > 0) { b.mv -= dt; if (b.mv <= 0) { b.mv = 0; b.side = -b.side; } }
@@ -2284,17 +2428,33 @@ function bossCollide(ball) {
     const wx = Math.cos(b.rot) * (CFG.R + 10), wy = Math.sin(b.rot) * (CFG.R + 10);
     if (bounceSeg(ball, -wx, -wy, wx, wy, 4)) return; // 壁は越えられない(パドルは通れる)
     if (bounceCircle(ball, b.cx, b.cy, 16)) bossDamage(ball, b.cx, b.cy);
+  } else if (b.type === 'shark') {
+    const [x, y] = sharkPos(b), ux = Math.cos(b.face), uy = Math.sin(b.face);
+    if (bounceSeg(ball, x - ux * SHARK_L, y - uy * SHARK_L, x + ux * SHARK_L, y + uy * SHARK_L, SHARK_W)) bossDamage(ball, ball.x, ball.y);
+    else if (bounceCircle(ball, 0, b.y, 12)) sfx('tick'); // 中心の軸(当たっても効かない)
+  } else if (b.type === 'whale') {
+    const [mx, my] = whaleMouth(b);
+    if (b.mouth > 0.5 && bounceCircle(ball, mx, my, 17)) { bossDamage(ball, mx, my); return; }
+    if (bounceCircle(ball, 0, b.y, 52)) { if ((ball.hcd || 0) <= 0) { ball.hcd = 0.2; sfx('tick'); sparks(ball.x, ball.y, 4, '#4fb3a9', 70); } } // 装甲
+  } else if (b.type === 'angler') {
+    const [lx, ly] = angLamp(b, b.la);
+    if (bounceCircle(ball, lx, ly, 11)) { bossDamage(ball, lx, ly); return; }
+    for (const dc of b.decoys) { const [dx, dy] = angLamp(b, dc.a); if (bounceCircle(ball, dx, dy, 11)) { b.decoys.splice(b.decoys.indexOf(dc), 1); sfx('brk'); sparks(dx, dy, 12, '#4cf0ff', 100); return; } }
+    const [bx, by] = angBody(b);
+    if (bounceCircle(ball, bx, by, 34)) { if ((ball.hcd || 0) <= 0) { ball.hcd = 0.2; sfx('tick'); } }
   } else {
-    for (const tn of b.ten) for (let j = 1; j < tn.pts.length; j++) if (bounceCircle(ball, tn.pts[j][0], tn.pts[j][1], TEN_R)) return;
+    if (b.grow > 0.5) for (const tn of b.ten) for (let j = 1; j < tn.pts.length; j++) if (bounceCircle(ball, tn.pts[j][0], tn.pts[j][1], tenW(j) / 2)) return;
     if (bounceCircle(ball, 0, b.y, KR.HR)) bossDamage(ball, ball.x, ball.y); // 頭のどこに当たってもダメージ
   }
 }
 function bossDown() {
   const b = boss;
   if (cut) return;
-  const bonus = 1000 * stage + Math.max(0, Math.round(((b.type === 'kraken' ? 100 : 60) - b.ft) * 20));
+  const bonus = 1000 * stage + Math.max(0, Math.round(((isFinal(b.type) ? 100 : 60) - b.ft) * 20));
   score += bonus;
   if (mode === 'stage') runBosses.push(b.type);
+  if (isFinal(b.type) && !TEST && !finalsBeaten.includes(b.type)) { finalsBeaten.push(b.type); try { localStorage.setItem(FINAL_KEY, JSON.stringify(finalsBeaten)); } catch (e) {} }
+  gravMul = 1;
   troOnBossDown(b);
   lives = Math.min(lives + 2, CFG.MAX_LIVES); // ボスを倒したら残機+2
   ebullets = []; warns = []; pulses = [];
@@ -2303,7 +2463,7 @@ function bossDown() {
   sparks(x, y, 36, '#ffd166', 170);
   showBanner('BOSS DOWN', '+' + bonus + ' ・ 残機+2', 1.8);
   state = 'cut';
-  cut = { kind: 'down', t: 0, end: b.type === 'kraken' ? 2.6 : 1.4 };
+  cut = { kind: 'down', t: 0, end: isFinal(b.type) ? 2.6 : 1.4 };
 }
 function nextStage() {
   boss = null; phase = 'rings';
@@ -2325,10 +2485,10 @@ function updateCut(dt) {
       for (const b of blocks) { const [r0, r1] = blockR(b), rm = Math.max((r0 + r1) / 2, 2); sparks(Math.cos(b.a) * rm, Math.sin(b.a) * rm, 2, blockColor(b), 60); }
       blocks = [];
       boss = makeBoss(cut.type);
-      if (cut.type !== 'kraken') sfx('ring');
+      if (!isFinal(cut.type)) sfx('ring');
     }
     if (boss) {
-      if (cut.type === 'kraken') {
+      if (isFinal(cut.type)) {
         // リングのギアの上側が開き、上から降りてくる
         gearOpen = clamp((t - 0.6) / 0.6, 0, 1) - clamp((t - 2.8) / 0.5, 0, 1); // 上が開いて、降りきったら閉じる
         const p = clamp((t - 1.15) / 1.5, 0, 1);
@@ -2341,7 +2501,7 @@ function updateCut(dt) {
       showBanner(BOSS_NAME[boss.type], stage < 4 ? 'STAGE ' + stage + ' BOSS' : 'FINAL BOSS', 1.8);
     }
   } else {
-    if (boss.type === 'kraken') {
+    if (isFinal(boss.type)) {
       gearOpen = clamp((t - 0.4) / 0.4, 0, 1) - clamp((t - 2.1) / 0.4, 0, 1);
       if (t > 0.7) boss.y -= dt * 300; // チェーンで巻き上げられて退場
     } else boss.appear = 1 - clamp(t / 0.8, 0, 1);
@@ -2356,11 +2516,41 @@ function updateCut(dt) {
 }
 
 // ===== ボスの描画(フィールドの座標で描く) =====
+// ラスボスのチェーン(降りてくる時と退場の時)
+function drawChains(b) {
+  if (!cut) return;
+  ctx.strokeStyle = '#6b7386'; ctx.lineWidth = 3; ctx.setLineDash([5, 3]);
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 18, b.y - 30); ctx.lineTo(s * 18, b.y - 500); ctx.stroke(); }
+  ctx.setLineDash([]);
+}
+// アンコウ戦の暗さ(球・チョウチンの周りだけ明るい。敵の弾と予告はこの上に描くので見える)
+let darkCv = null;
+function drawDark() {
+  const b = boss;
+  if (!b || b.type !== 'angler' || b.dark < 0.02) return;
+  const a = 0.9 * b.dark * (b.flashT > 0 ? 1 - Math.min(1, b.flashT / 0.3) * 0.95 : 1);
+  if (a < 0.02) return;
+  if (!darkCv) darkCv = document.createElement('canvas');
+  if (darkCv.width !== cv.width || darkCv.height !== cv.height) { darkCv.width = cv.width; darkCv.height = cv.height; }
+  const d = darkCv.getContext('2d');
+  d.setTransform(1, 0, 0, 1, 0, 0); d.clearRect(0, 0, darkCv.width, darkCv.height);
+  d.setTransform(ctx.getTransform());
+  d.globalCompositeOperation = 'source-over';
+  d.fillStyle = 'rgba(4,5,8,' + a + ')'; d.beginPath(); d.arc(0, 0, CFG.R + 2, 0, TAU); d.fill();
+  d.globalCompositeOperation = 'destination-out';
+  const hole = (x, y, r) => { const g = d.createRadialGradient(x, y, r * 0.3, x, y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = g; d.beginPath(); d.arc(x, y, r, 0, TAU); d.fill(); };
+  for (const ball of balls) hole(ball.x, ball.y, 58);
+  const [lx, ly] = angLamp(b, b.la); hole(lx, ly, 70 + 30 * b.glow);
+  for (const dc of b.decoys) { const [x, y] = angLamp(b, dc.a); hole(x, y, 70); }
+  for (const p of paddleAngles()) hole(Math.cos(p) * CFG.PADDLE_R, Math.sin(p) * CFG.PADDLE_R, 40);
+  d.globalCompositeOperation = 'source-over';
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(darkCv, 0, 0); ctx.restore();
+}
 function drawBoss(now) {
   const b = boss;
   if (!b) return;
   ctx.save();
-  if (b.type !== 'kraken') { const s = b.appear; ctx.scale(s, s); ctx.globalAlpha = Math.min(1, s * 1.5); }
+  if (!isFinal(b.type)) { const s = b.appear; ctx.scale(s, s); ctx.globalAlpha = Math.min(1, s * 1.5); }
   const hit = b.flash > 0;
   if (b.type === 'emp') {
     const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 20);
@@ -2505,6 +2695,80 @@ function drawBoss(now) {
     g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, hit ? '#ffffff' : '#c46bff'); g.addColorStop(1, '#4b2370');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.cx, b.cy, 16, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(196,107,255,0.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.cx, b.cy, 21 + 2 * Math.sin(now / 90), 0, TAU); ctx.stroke();
+  } else if (b.type === 'shark') {
+    drawChains(b);
+    const [x, y] = sharkPos(b);
+    // アーム(中心の軸から伸びる鉄の腕)
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#0c0c10'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(0, b.y); ctx.lineTo(x, y); ctx.stroke();
+    ctx.strokeStyle = '#4b544e'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, b.y); ctx.lineTo(x, y); ctx.stroke();
+    ctx.fillStyle = '#0c0c10'; ctx.beginPath(); ctx.arc(0, b.y, 14, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#585954'; ctx.beginPath(); ctx.arc(0, b.y, 10, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#9a6a45'; ctx.beginPath(); ctx.arc(0, b.y, 3, 0, TAU); ctx.fill();
+    // 渦
+    if (b.vwarn > 0 || b.vort > 0) {
+      const al = b.vort > 0 ? 0.35 : 0.35 * (1 - b.vwarn / 0.8);
+      ctx.strokeStyle = 'rgba(120,200,255,' + al + ')'; ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) { const a0 = now / 500 + i * TAU / 6; ctx.beginPath(); ctx.arc(0, 0, 60 + i * 16, a0, a0 + 1.2); ctx.stroke(); }
+    }
+    // 体(ドット絵)。頭が進む向き
+    const im = figImg.shark, F = FIG.shark, h = SHARK_L * 2 + 10, w = h * F.w / F.h;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(b.face + Math.PI / 2);
+    ctx.imageSmoothingEnabled = false;
+    if (im.complete) ctx.drawImage(im, -w / 2, -h / 2, w, h);
+    ctx.imageSmoothingEnabled = true;
+    if (hit) { ctx.globalAlpha *= 0.5; ctx.fillStyle = '#ffffff'; ctx.fillRect(-w / 4, -h / 2, w / 2, h); }
+    ctx.restore();
+  } else if (b.type === 'whale') {
+    drawChains(b);
+    // 吸い込みの予告: 中心へ向かう矢印
+    if (b.iwarn > 0 || b.inhale > 0) {
+      const al = b.inhale > 0 ? 0.8 : 0.3 + 0.4 * (1 - b.iwarn);
+      ctx.strokeStyle = 'rgba(120,220,255,' + al + ')'; ctx.lineWidth = 2;
+      for (let i = 0; i < 12; i++) {
+        const a = i * TAU / 12, r0 = 150 - ((now / 6) % 40);
+        ctx.beginPath(); ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); ctx.lineTo(Math.cos(a) * (r0 - 16), Math.sin(a) * (r0 - 16));
+        ctx.lineTo(Math.cos(a + 0.05) * (r0 - 10), Math.sin(a + 0.05) * (r0 - 10)); ctx.stroke();
+      }
+    }
+    const im = figImg.whale, F = FIG.whale, w = F.w * WHALE_S, h = F.h * WHALE_S;
+    ctx.save(); ctx.translate(0, b.y); ctx.rotate(b.rot);
+    ctx.imageSmoothingEnabled = false;
+    if (im.complete) ctx.drawImage(im, -w / 2, -h / 2, w, h);
+    ctx.imageSmoothingEnabled = true;
+    // 口: 開くと中の水色のコアが見える
+    if (b.mouth > 0.02) {
+      const mw = 26, mh = 18 * b.mouth;
+      ctx.fillStyle = '#05070a'; ctx.fillRect(-mw / 2, 44 - mh / 2, mw, mh);
+      const g = ctx.createRadialGradient(0, 44, 1, 0, 44, 16);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, hit ? '#ffffff' : '#78f0ff'); g.addColorStop(1, 'rgba(76,201,240,0)');
+      ctx.globalAlpha *= b.mouth; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 44, 16, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  } else if (b.type === 'angler') {
+    drawChains(b);
+    const [bx, by] = angBody(b);
+    // チョウチン(本物と偽物)。関節のある腕でおでこにつながる
+    const lamp = (a, real) => {
+      const [lx, ly] = angLamp(b, a), fx = bx + Math.cos(b.face) * 30, fy = by + Math.sin(b.face) * 30;
+      const mx = (fx + lx) / 2 + Math.cos(a + 1.2) * 14, my = (fy + ly) / 2 + Math.sin(a + 1.2) * 14;
+      ctx.strokeStyle = '#0c0c10'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(mx, my); ctx.lineTo(lx, ly); ctx.stroke();
+      ctx.strokeStyle = '#585954'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(mx, my); ctx.lineTo(lx, ly); ctx.stroke();
+      ctx.fillStyle = '#6c635b'; ctx.beginPath(); ctx.arc(mx, my, 3, 0, TAU); ctx.fill();
+      const gl = real ? b.glow : 0, R0 = 10 + 4 * gl;
+      const g = ctx.createRadialGradient(lx, ly, 1, lx, ly, R0 * 2.2);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, real && hit ? '#ffffff' : '#7ff6ff'); g.addColorStop(1, 'rgba(76,240,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(lx, ly, R0 * 2.2, 0, TAU); ctx.fill();
+    };
+    ctx.lineCap = 'round';
+    for (const dc of b.decoys) lamp(dc.a, false);
+    lamp(b.la, true);
+    const im = figImg.angler, F = FIG.angler, w = F.w * ANG_S, h = F.h * ANG_S;
+    ctx.save(); ctx.translate(bx, by); ctx.rotate(b.face + Math.PI / 2);
+    ctx.imageSmoothingEnabled = false;
+    if (im.complete) ctx.drawImage(im, -w / 2, -h / 2, w, h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.restore();
   } else {
     // チェーン(降りてくる時と退場の時)
     if (cut) {
@@ -2513,17 +2777,23 @@ function drawBoss(now) {
       ctx.setLineDash([]);
     }
     // 触手(関節でつながった金属の節)
+    // 頭のドット絵の色に合わせ、根元が太く先が細い。節ごとに装甲板
+    ctx.lineCap = 'round';
     for (const tn of b.ten) {
       const p = tn.pts;
-      if (!p.length) continue;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = '#0c0c10'; ctx.lineWidth = TEN_R * 2 + 2.5;
-      ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke();
-      ctx.strokeStyle = tn.mode === -1 ? '#7a3a2a' : '#3c414a'; ctx.lineWidth = TEN_R * 2;
-      ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke();
+      if (!p.length || b.grow <= 0) continue;
+      const seg = (w, col) => { ctx.strokeStyle = col; for (let j = 0; j < p.length - 1; j++) { if (Math.hypot(p[j + 1][0] - p[j][0], p[j + 1][1] - p[j][1]) < 0.5) continue; ctx.lineWidth = w(j); ctx.beginPath(); ctx.moveTo(p[j][0], p[j][1]); ctx.lineTo(p[j + 1][0], p[j + 1][1]); ctx.stroke(); } };
+      seg(j => (tenW(j) + tenW(j + 1)) / 2 + 3, '#0c0c10');
+      seg(j => (tenW(j) + tenW(j + 1)) / 2, tn.mode === -1 ? '#7a3a2a' : '#4b544e');
+      seg(j => Math.max(1, (tenW(j) + tenW(j + 1)) * 0.14), tn.mode === -1 ? '#c0603f' : '#877b6f'); // 光の当たる筋
       for (let j = 1; j < p.length; j++) {
-        ctx.fillStyle = '#6b7180'; ctx.beginPath(); ctx.arc(p[j][0], p[j][1], 2.4, 0, TAU); ctx.fill();
-        if (j % 2 === 0) { ctx.fillStyle = '#ff7a45'; ctx.fillRect(p[j][0] - 1, p[j][1] - 1, 2, 2); }
+        if (Math.hypot(p[j][0] - p[j - 1][0], p[j][1] - p[j - 1][1]) < 0.5) continue;
+        const w = tenW(j) * 0.55, a = Math.atan2(p[j][1] - p[j - 1][1], p[j][0] - p[j - 1][0]);
+        ctx.save(); ctx.translate(p[j][0], p[j][1]); ctx.rotate(a);
+        ctx.fillStyle = '#0c0c10'; ctx.fillRect(-w / 2 - 1, -w / 2 - 1, w + 2, w + 2);
+        ctx.fillStyle = j % 2 ? '#64746d' : '#6c635b'; ctx.fillRect(-w / 2, -w / 2, w, w);
+        if (j % 2 === 0 && w > 3) { ctx.fillStyle = '#9a6a45'; ctx.fillRect(-1, -1, 2, 2); } // さびた留め具
+        ctx.restore();
       }
     }
     for (const tn of b.ten) if (tn.mode === 2) {
@@ -2570,6 +2840,8 @@ function drawStageFx(now) {
   // 敵の弾
   for (const e of ebullets) {
     if (e.sq) { ctx.fillStyle = '#ff7a45'; ctx.fillRect(e.x - 4, e.y - 4, 8, 8); continue; }
+    if (e.water) { ctx.fillStyle = '#7fd8ff'; ctx.beginPath(); ctx.arc(e.x, e.y, EB_R + 1.5, 0, TAU); ctx.fill(); ctx.fillStyle = '#e0f7ff'; ctx.beginPath(); ctx.arc(e.x - 1, e.y - 1, 1.6, 0, TAU); ctx.fill(); continue; }
+    if (e.glowB) { const g = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, 9); g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, '#7ff6ff'); g.addColorStop(1, 'rgba(76,240,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e.x, e.y, 9, 0, TAU); ctx.fill(); continue; }
     if (e.drone) { ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(Math.atan2(e.vy, e.vx) + Math.PI / 2); ctx.fillStyle = '#ff4d4d'; ctx.beginPath(); ctx.moveTo(0, -DRONE_R); ctx.lineTo(DRONE_R, DRONE_R * 0.7); ctx.lineTo(0, DRONE_R * 0.3); ctx.lineTo(-DRONE_R, DRONE_R * 0.7); ctx.closePath(); ctx.fill(); ctx.restore(); continue; }
     ctx.fillStyle = '#ff4d4d'; ctx.beginPath(); ctx.arc(e.x, e.y, EB_R + 1, 0, TAU); ctx.fill();
     ctx.fillStyle = '#ffe0e0'; ctx.beginPath(); ctx.arc(e.x, e.y, 1.8, 0, TAU); ctx.fill();
@@ -2740,7 +3012,7 @@ function draw(now) {
   }
   // ラスボス: リングのギアの上側が開く
   if (gearOpen > 0) {
-    const w = 60 * gearOpen, rOut = (Rg + th) / scale + 4, y0 = -Math.sqrt(CFG.R * CFG.R - w * w) + 30;
+    const w = 78 * gearOpen, rOut = (Rg + th) / scale + 4, y0 = -Math.sqrt(CFG.R * CFG.R - w * w) + 30;
     ctx.fillStyle = '#0b0c10'; ctx.fillRect(-w, -rOut - 40, w * 2, rOut + 40 + y0);
     ctx.strokeStyle = '#ff7a45'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(-w, y0); ctx.lineTo(-w, -rOut - 4); ctx.moveTo(w, y0); ctx.lineTo(w, -rOut - 4); ctx.stroke();
@@ -2802,6 +3074,7 @@ function draw(now) {
 
   // ボスと攻撃
   if (boss) drawBoss(now);
+  drawDark();
   drawStageFx(now);
 
   // 砲台の弾
