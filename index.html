@@ -356,7 +356,9 @@ const CFG = {
   EMP_WALL_HP: 4,      // パルスコアの壁1枚の耐久
   DANGER_R: 142,       // ブロックがここに届いたら、残機1つで最外周を壊す(残機0ならゲームオーバー)
   // カプセル
-  CAPSULE_RATE: 0.06,  // ブロックを壊した時にカプセルが出る確率(一斉破壊では出ない)
+  CAPSULE_RATE: 0.035, // ブロックを壊した時にカプセルが出る確率(一斉破壊では出ない)
+  CAP_PER_LV: 0.0085,  // カプセル率アップ1レベルごとに足す確率(Lv3で約6%)
+  CURVE_LV: [0, 0.12, 0.18, 0.25], // カーブショット: パドルの両端の色の部分(片側、パドルの長さに対する割合)
   CAPSULE_R: 7,        // カプセルの半径
   CAPSULE_W: { outer: 3, diag: 2, cross: 1, life: 2, omni: 2, barrier: 3 }, // 種類ごとの出やすさ
   OMNI_TIME: 10,       // 全方位パドルの秒数
@@ -398,8 +400,13 @@ const EQUIP = {
   pierce: { name: '貫通',       short: '貫通', max: 3, desc: lv => '打ち返してから ' + lv + ' 個まで、跳ね返らずに壊して進む' },
   blast:  { name: '爆発',       short: '爆発', max: 3, desc: lv => '当たった周り(半径' + CFG.BLAST_PER_LV * lv + ')にも1ダメージ' },
   turret: { name: '砲台',       short: '砲台', max: 3, desc: lv => 'リングに砲台 ' + lv + ' 基。' + CFG.TURRET_INT + '秒ごとに中心へ撃つ' },
-  magnet: { name: '磁力',       short: '磁力', max: 3, desc: lv => '経験値の粒をパドルへ引き寄せる(範囲 Lv' + lv + ')' }
+  magnet: { name: '磁力',       short: '磁力', max: 3, desc: lv => '経験値の粒をパドルへ引き寄せる(範囲 Lv' + lv + ')' },
+  capup:  { name: 'カプセル率アップ', short: 'カプセル', max: 3, desc: lv => 'カプセルが出る確率 ' + ((CFG.CAPSULE_RATE + CFG.CAP_PER_LV * lv) * 100).toFixed(1) + '%' },
+  curve:  { name: 'カーブショット', short: 'カーブ', max: 3, desc: lv => 'パドルの両端(各' + Math.round(CFG.CURVE_LV[lv] * 100) + '%)で打ち返すと、盤面の中央へまっすぐ飛ぶ' }
 };
+// 貫通と爆発はどちらか一方だけ(隠し仕様)
+const EXCL = { pierce: 'blast', blast: 'pierce' };
+const eqBlocked = k => EXCL[k] && eq[EXCL[k]] > 0;
 const EQ_KEYS = Object.keys(EQUIP);
 const TWIN_BOSS = 0.15; // ボス戦中、対のパドル1レベルごとにメインのパドルが長くなる割合
 const COLORS = ['#4cc9f0', '#8a7dff', '#f72585', '#ffd166', '#ff7a45', '#ffffff'];
@@ -426,7 +433,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.5.4';
+const VERSION = 'v1.6.0';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -714,7 +721,7 @@ function setupTest() {
   mode = 'stage'; stage = 4; stageReached = 4;
   level = 20; xp = 0; xpNext = CFG.XP_FIRST + CFG.XP_STEP * 19;
   for (let i = 0; i < 19; i++) {
-    const ks = EQ_KEYS.filter(k => eq[k] < EQUIP[k].max);
+    const ks = EQ_KEYS.filter(k => eq[k] < EQUIP[k].max && !eqBlocked(k));
     if (!ks.length) break;
     eq[ks[Math.floor(Math.random() * ks.length)]]++;
   }
@@ -752,7 +759,7 @@ function showPicks(title) {
   let picks;
   if (mode === 'endless') {
     // ENDLESS: 持っている装備の強化と、まだ持っていない装備を混ぜて3つ
-    const up = shuf(owned().filter(k => eq[k] < EQUIP[k].max)), fresh = shuf(EQ_KEYS.filter(k => !eq[k]));
+    const up = shuf(owned().filter(k => eq[k] < EQUIP[k].max)), fresh = shuf(EQ_KEYS.filter(k => !eq[k] && !eqBlocked(k)));
     if (!up.length && slotsFull()) {
       // 持っている3種類がすべて最大なら、入れ替え用の装備1つと「残機+1」「スコア+」
       picks = [fresh[0], 'life', 'score'];
@@ -767,7 +774,7 @@ function showPicks(title) {
     picks = shuf(picks);
   } else {
     // STAGE: 最大でない装備から3つ。足りなければ残機+1を混ぜる
-    picks = shuf(EQ_KEYS.filter(k => eq[k] < EQUIP[k].max)).slice(0, 3);
+    picks = shuf(EQ_KEYS.filter(k => eq[k] < EQUIP[k].max && !eqBlocked(k))).slice(0, 3);
     while (picks.length < 3 && !picks.includes('life')) picks.push('life');
   }
   curPicks = picks;
@@ -814,7 +821,7 @@ function pickEquip(k) {
   else if (k === 'score') score += CFG.SCORE_PICK;
   else if (!eq[k] && slotsFull()) { renderSwap(k); return; }
   else eq[k] = Math.min(eq[k] + 1, EQUIP[k].max);
-  if (EQ_KEYS.every(q => eq[q] >= EQUIP[q].max)) unlock('fullEq');
+  if (EQ_KEYS.filter(q => eq[q] >= EQUIP[q].max).length >= 5) unlock('fullEq');
   show(null);
   if (rewardPending) { rewardPending = false; nextStage(); return; }
   if (xp >= xpNext) { state = 'play'; levelUp(); return; }
@@ -960,7 +967,7 @@ function breakBlock(b, fromBurst) {
   const rm = Math.max((r0 + r1) / 2, 2);
   dropOrb(Math.cos(b.a) * rm, Math.sin(b.a) * rm);
   if (mode === 'stage' && b.hp0 >= 2) for (let k = 1; k < CFG.HARD_ORBS; k++) { const da = (k % 2 ? 1 : -1) * 0.08 * Math.ceil(k / 2); dropOrb(Math.cos(b.a + da) * rm, Math.sin(b.a + da) * rm); }
-  if (!fromBurst && Math.random() < CFG.CAPSULE_RATE) dropCapsule(Math.cos(b.a) * rm, Math.sin(b.a) * rm);
+  if (!fromBurst && Math.random() < CFG.CAPSULE_RATE + CFG.CAP_PER_LV * eq.capup) dropCapsule(Math.cos(b.a) * rm, Math.sin(b.a) * rm);
 }
 
 // ===== カプセル =====
@@ -1146,7 +1153,10 @@ function stepBall(ball, h) {
       const d = wrap(phi - p);
       if (Math.abs(d) > arc + CFG.BALL_R / CFG.PADDLE_R) continue;
       const off = clamp(d / arc, -1, 1);
-      const a = Math.atan2(-ball.y, -ball.x) - off * CFG.MAX_BOUNCE;
+      // カーブショット: 両端の色の部分で打ち返すと、盤面の中央へまっすぐ
+      const curve = eq.curve > 0 && Math.abs(off) >= 1 - CFG.CURVE_LV[eq.curve] * 2;
+      const a = curve ? Math.atan2(-ball.y, -ball.x) : Math.atan2(-ball.y, -ball.x) - off * CFG.MAX_BOUNCE;
+      if (curve) sparks(ball.x, ball.y, 5, '#4cc9f0', 80);
       ball.vx = Math.cos(a) * CFG.SPEED;
       ball.vy = Math.sin(a) * CFG.SPEED;
       ball.pierce = eq.pierce;
@@ -1431,7 +1441,7 @@ const TROPHIES = [
   { id: 's10k', g: 'ENDLESS', name: '1万点', desc: 'スコア10000点を取る' },
   { id: 's30k', g: 'ENDLESS', name: '3万点', desc: 'スコア30000点を取る' },
   { id: 'allCaps', g: '共通', name: 'コンプリート', desc: '1回のプレイでカプセルを6種類すべて拾う' },
-  { id: 'fullEq', g: '共通', name: 'フル装備', desc: '1回のプレイで装備をすべて最大にする' },
+  { id: 'fullEq', g: '共通', name: 'フル装備', desc: '1回のプレイで装備を5種類最大にする' },
   { id: 'b1000', g: '共通', name: '破砕機', desc: '1回のプレイでブロックを1000個壊す' },
   { id: 'burst20', g: '共通', name: '一網打尽', desc: '一斉破壊のカプセル1個で、ブロックを20個以上壊す' },
   { id: 'plays50', g: '共通', name: '常連', desc: '通算50回遊ぶ' },
@@ -3158,6 +3168,14 @@ function draw(now) {
       ctx.beginPath();
       ctx.arc(0, 0, CFG.PADDLE_R, p - arc, p + arc);
       ctx.stroke();
+      if (eq.curve > 0) {
+        // カーブショットの両端(水色)
+        const e = arc * CFG.CURVE_LV[eq.curve] * 2, ss = ctx.strokeStyle;
+        ctx.strokeStyle = '#4cc9f0';
+        ctx.beginPath(); ctx.arc(0, 0, CFG.PADDLE_R, p - arc, p - arc + e); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, CFG.PADDLE_R, p + arc - e, p + arc); ctx.stroke();
+        ctx.strokeStyle = ss;
+      }
     }
   }
   ctx.globalAlpha = 1;
