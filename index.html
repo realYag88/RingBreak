@@ -358,7 +358,8 @@ const CFG = {
   // カプセル
   CAPSULE_RATE: 0.035, // ブロックを壊した時にカプセルが出る確率(一斉破壊では出ない)
   CAP_PER_LV: 0.0085,  // カプセル率アップ1レベルごとに足す確率(Lv3で約6%)
-  CURVE_LV: [0, 0.12, 0.18, 0.25], // カーブショット: パドルの両端の色の部分(片側、パドルの長さに対する割合)
+  CURVE_LV: [0, 0.12, 0.18, 0.25],
+  CURVE_JIT: [1.5, 4], // カーブショット: 中央からずらす角度(度、最小〜最大。左右はランダム) // カーブショット: パドルの両端の色の部分(片側、パドルの長さに対する割合)
   CAPSULE_R: 7,        // カプセルの半径
   CAPSULE_W: { outer: 3, diag: 2, cross: 1, life: 2, omni: 2, barrier: 3 }, // 種類ごとの出やすさ
   OMNI_TIME: 10,       // 全方位パドルの秒数
@@ -433,7 +434,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.6.0';
+const VERSION = 'v1.6.1';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -570,6 +571,7 @@ function noise(dur, freq, vol, q, type, delay) {
 }
 const SFX = {
   paddle:  () => tone(392, 0.07, 'square', 0.22, 523),
+  curve:   () => { tone(587, 0.06, 'square', 0.18, 784); tone(1175, 0.08, 'sine', 0.1, 1568, 0.03); },
   hit:     () => tone(660, 0.04, 'triangle', 0.25),
   brk:     () => { noise(0.09, 1800, 0.35, 1.2, 'bandpass'); tone(980, 0.05, 'triangle', 0.15); },
   glass:   () => { noise(0.1, 6500, 0.3, 1.5, 'highpass'); [2900, 3700, 4600].forEach((f, i) => tone(f, 0.14, 'sine', 0.07, f * 0.97, i * 0.025)); },
@@ -1155,14 +1157,16 @@ function stepBall(ball, h) {
       const off = clamp(d / arc, -1, 1);
       // カーブショット: 両端の色の部分で打ち返すと、盤面の中央へまっすぐ
       const curve = eq.curve > 0 && Math.abs(off) >= 1 - CFG.CURVE_LV[eq.curve] * 2;
-      const a = curve ? Math.atan2(-ball.y, -ball.x) : Math.atan2(-ball.y, -ball.x) - off * CFG.MAX_BOUNCE;
-      if (curve) sparks(ball.x, ball.y, 5, '#4cc9f0', 80);
+      // 中央からほんの少しずらして、同じ場所に戻り続けないようにする
+      const jit = (CFG.CURVE_JIT[0] + Math.random() * (CFG.CURVE_JIT[1] - CFG.CURVE_JIT[0])) * Math.PI / 180 * (Math.random() < 0.5 ? -1 : 1);
+      const a = curve ? Math.atan2(-ball.y, -ball.x) + jit : Math.atan2(-ball.y, -ball.x) - off * CFG.MAX_BOUNCE;
+      if (curve) { sparks(ball.x, ball.y, 10, '#4cc9f0', 120); sparks(ball.x, ball.y, 4, '#ffffff', 70); }
       ball.vx = Math.cos(a) * CFG.SPEED;
       ball.vy = Math.sin(a) * CFG.SPEED;
       ball.pierce = eq.pierce;
       const pr = inner - CFG.BALL_R - 0.1;
       ball.x = ball.x / r2 * pr; ball.y = ball.y / r2 * pr;
-      sfx('paddle');
+      sfx(curve ? 'curve' : 'paddle');
       break;
     }
   }
