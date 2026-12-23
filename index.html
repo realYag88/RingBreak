@@ -382,6 +382,7 @@ const CFG = {
   EXT_PER_LV: 0.12,    // パドル延長 1レベルあたり
   BLAST_PER_LV: 10,    // 爆発の範囲 1レベルあたり
   TURRET_INT: 3,       // 砲台が撃つ間隔(秒)
+  SHOT_BOSS: 0.5,      // 砲台の弾がボスの弱点に当たった時のダメージ(ボール1回分は1)
   SHOT_SPEED: 260,     // 砲台の弾の速さ
   MAG_PER_LV: 0.35,    // 磁力が届く角度 1レベルあたり(rad)
   MAG_SPEED: 2.2       // 磁力で粒が寄る速さ(rad/秒)
@@ -422,7 +423,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.5.1';
+const VERSION = 'v1.5.2';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -879,15 +880,48 @@ function updateTurrets(dt) {
   if (turretTimer > 0) return;
   turretTimer = CFG.TURRET_INT;
   for (const a of turretAngles()) {
-    shots.push({ x: Math.cos(a) * (CFG.R - 6), y: Math.sin(a) * (CFG.R - 6), vx: -Math.cos(a) * CFG.SHOT_SPEED, vy: -Math.sin(a) * CFG.SHOT_SPEED });
+    const x = Math.cos(a) * (CFG.R - 6), y = Math.sin(a) * (CFG.R - 6);
+    // ボス戦の間は、撃つ瞬間の弱点(一番近いもの)へ向けて撃つ
+    const t = phase === 'boss' && boss && boss.appear >= 1 ? bossAimPoint(x, y) : null;
+    const da = t ? Math.atan2(t[1] - y, t[0] - x) : a + Math.PI;
+    shots.push({ x, y, vx: Math.cos(da) * CFG.SHOT_SPEED, vy: Math.sin(da) * CFG.SHOT_SPEED });
   }
+}
+// 砲台が狙うボスの弱点
+function bossAimPoint(x, y) {
+  const b = boss, pts = [];
+  if (b.type === 'cores') for (const c of b.cores) { if (c.hp > 0) pts.push([c.x, c.y]); }
+  else if (b.type === 'split') for (const p of b.pieces) pts.push([p.x, p.y]);
+  else if (b.type === 'hive') { if (b.drones.length) for (const d of b.drones) pts.push([d.x, d.y]); else pts.push([0, 0]); }
+  else if (b.type === 'div') pts.push([b.cx, b.cy]);
+  else if (b.type === 'shark') {
+    // 動く相手は、弾が届くまでに進む分を見越して狙う
+    const T = Math.hypot(sharkPos(b)[0] - x, sharkPos(b)[1] - y) / CFG.SHOT_SPEED, w = b.dash ? 0 : (b.hp < b.max * 0.5 ? 0.95 : 0.65);
+    const ph = b.phi + w * T; pts.push([Math.cos(ph) * b.r, b.y + Math.sin(ph) * b.r]);
+  }
+  else if (b.type === 'whale') pts.push(whaleMouth(b));
+  else if (b.type === 'angler') {
+    const [lx, ly] = angLamp(b, b.la), T = Math.hypot(lx - x, ly - y) / CFG.SHOT_SPEED, w = b.glowT > 0 ? 0 : (b.hp < b.max * 0.5 ? 1.0 : 0.7);
+    pts.push(angLamp(b, b.la + w * T));
+  }
+  else if (isFinal(b.type)) pts.push([0, b.y]);
+  else pts.push([0, 0]);
+  let best = null, bd = Infinity;
+  for (const q of pts) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; best = q; } }
+  return best;
 }
 function updateShots(dt) {
   for (let i = shots.length - 1; i >= 0; i--) {
     const s = shots[i];
     s.x += s.vx * dt; s.y += s.vy * dt;
     const r = Math.hypot(s.x, s.y);
-    if (r < CFG.CORE_R) { shots.splice(i, 1); continue; }
+    if (phase === 'boss' && boss) {
+      // ボス戦: ボールと同じルールでボスに当たる(弱点ならダメージ、装甲などは弾が消えるだけ)
+      if (r > CFG.R + 10) { shots.splice(i, 1); continue; }
+      const pb = { x: s.x, y: s.y, vx: s.vx, vy: s.vy, bcd: 0, hcd: 0, pierce: 0, shot: true };
+      bossCollide(pb);
+      if (pb.x !== s.x || pb.y !== s.y || pb.vx !== s.vx || pb.vy !== s.vy) { shots.splice(i, 1); sparks(s.x, s.y, 3, '#ffd166', 50); continue; }
+    } else if (r < CFG.CORE_R) { shots.splice(i, 1); continue; }
     // 砲台の弾は敵の弾を消す
     const eb = ebullets.findIndex(e => Math.hypot(e.x - s.x, e.y - s.y) < 8);
     if (eb >= 0) { ebullets.splice(eb, 1); shots.splice(i, 1); sparks(s.x, s.y, 4, '#ffd166', 60); continue; }
@@ -2306,9 +2340,10 @@ function bossDamage(ball, x, y, core) {
   let d = 1 + 0.5 * eq.blast;
   if (ball.pierce > 0) { d += 1; ball.pierce--; }
   if (b.type === 'emp') d = 1;
+  if (ball.shot) d = CFG.SHOT_BOSS; // 砲台の弾(爆発・貫通は乗らない)
   b.flash = 0.1; score += 5; sfx('hit');
   sparks(x, y, 6, '#ffd166', 90);
-  if (b.type === 'split') splitPiece(b, core, d);
+  if (b.type === 'split') splitPiece(b, core, d, ball.shot);
   else if (core) {
     core.hp -= d;
     if (core.hp <= 0) { sfx('brk'); sparks(core.x, core.y, 16, '#f72585', 120); }
@@ -2340,10 +2375,12 @@ function wedgeShape(d, cx, cy) {
   pts.push(jag(0.5, d + Math.PI / 4));
   return pts;
 }
-function splitPiece(b, p, d) {
+function splitPiece(b, p, d, noBlast) {
   if (!p || !b.pieces.includes(p)) return;
-  // 当たった欠片に加えて、爆発の装備があれば近くの欠片も割る
-  const rad = CFG.BLAST_PER_LV * eq.blast;
+  // 砲台の弾は1発では割れない(2発で1回分)
+  if (d < 1) { p.cr = (p.cr || 0) + d; p.hit = 0.12; if (p.cr < 1) return; }
+  // 当たった欠片に加えて、爆発の装備があれば近くの欠片も割る(砲台の弾は除く)
+  const rad = noBlast ? 0 : CFG.BLAST_PER_LV * eq.blast;
   const targets = [p, ...(rad > 0 ? b.pieces.filter(q => q !== p && Math.hypot(q.x - p.x, q.y - p.y) <= rad + SPLIT_R[q.s]) : [])];
   for (const q of targets) {
     b.pieces.splice(b.pieces.indexOf(q), 1);
