@@ -423,7 +423,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.5.2';
+const VERSION = 'v1.5.3';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -2212,7 +2212,7 @@ function attackInterval(b) {
   if (b.type === 'shark') return b.hp < b.max * 0.5 ? 2.0 : 2.5;
   if (b.type === 'whale') return b.hp < b.max * 0.5 ? 2.6 : 3.2;
   if (b.type === 'angler') return b.hp < b.max * 0.5 ? 2.2 : 2.8;
-  return b.hp < b.max * 0.5 ? 1.7 : 2.3;
+  return b.hp < b.max * 0.6 ? 2.5 : 3.2; // クラーケン
 }
 function updateBossFight(dt) {
   const b = boss;
@@ -2493,7 +2493,8 @@ function bossCollide(ball) {
     const [bx, by] = angBody(b);
     if (bounceCircle(ball, bx, by, 34)) { if ((ball.hcd || 0) <= 0) { ball.hcd = 0.2; sfx('tick'); } }
   } else {
-    if (b.grow > 0.5) for (const tn of b.ten) for (let j = 1; j < tn.pts.length; j++) if (bounceCircle(ball, tn.pts[j][0], tn.pts[j][1], tenW(j) / 2)) return;
+    // 足: 節と節をつなぐ線全体で当たる(先の方も半径3は残す)
+    if (b.grow > 0.5) for (const tn of b.ten) for (let j = 1; j < tn.pts.length; j++) { const p0 = tn.pts[j - 1], p1 = tn.pts[j]; if (bounceSeg(ball, p0[0], p0[1], p1[0], p1[1], Math.max(3, (tenW(j - 1) + tenW(j)) / 4))) return; }
     if (bounceCircle(ball, 0, b.y, KR.HR)) bossDamage(ball, ball.x, ball.y); // 頭のどこに当たってもダメージ
   }
 }
