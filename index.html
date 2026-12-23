@@ -349,6 +349,9 @@ const CFG = {
   PUSH_SPEED: 2,       // リングが押し出される速さ(本/秒)
   HP_PER_MIN: 1,       // 1分ごとに新しいリングの硬さが上がる量(ENDLESSのみ)
   HARD_RATE: [0, 0.1, 0.15, 0.2], // STAGEで硬さ2のブロックが混ざる確率(ステージ1〜4)
+  EMPTY_RINGS: 2,      // STAGE: 盤面が空になった時にすぐ出すリングの本数
+  FEW_BLOCKS: 8,       // STAGE: ブロックがこの数以下なら
+  FEW_WAIT: 1.5,       // STAGE: 次のリングまでの待ち時間をこの秒数までに縮める
   HARD_ORBS: 2,        // STAGEで硬さ2のブロックを壊した時に出る経験値の粒の数
   EMP_WALL_HP: 4,      // パルスコアの壁1枚の耐久
   DANGER_R: 142,       // ブロックがここに届いたら、残機1つで最外周を壊す(残機0ならゲームオーバー)
@@ -423,7 +426,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.5.3';
+const VERSION = 'v1.5.4';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -1167,6 +1170,11 @@ function step(h) {
 function updateRings(dt) {
   if (state === 'play' && phase === 'rings') {
     ringTimer -= dt;
+    // STAGE: 盤面が空・残り少ない時は、次のリングを早く出す(ボスが出る直前は除く)
+    if (mode === 'stage' && level < stage * 5) {
+      if (!blocks.length) { for (let i = 0; i < CFG.EMPTY_RINGS; i++) spawnRing(); ringTimer = ringInterval(); }
+      else if (blocks.length <= CFG.FEW_BLOCKS) ringTimer = Math.min(ringTimer, CFG.FEW_WAIT);
+    }
     if (ringTimer <= 0) { spawnRing(); ringTimer = ringInterval(); }
   }
   let outerMost = 0;
