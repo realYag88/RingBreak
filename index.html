@@ -434,7 +434,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.6.1';
+const VERSION = 'v1.6.2';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -678,7 +678,7 @@ function readyBall() {
   bursts = [];
   orbs = []; shots = []; capsules = [];
   omni = 0;
-  ebullets = []; warns = []; pulses = []; invuln = 0;
+  ebullets = []; warns = warns.filter(w => w.keep); pulses = []; invuln = 0; // keep: メカアングラーの閃光は球を落としても取り消さない
   if (boss && boss.ten) for (const tn of boss.ten) { tn.mode = 0; tn.mt = 0; }
   balls = [{ x: 0, y: 0, vx: 0, vy: 0, trail: [], pierce: 0 }];
   stickBall();
@@ -2070,8 +2070,8 @@ function updateBossAnim(dt) {
     else {
       const d = b.bite; d.t += dt;
       if (d.ph === 'aim') b.face += wrap(d.a - b.face) * Math.min(1, dt * 6);
-      else if (d.ph === 'out') b.off = (CFG.PADDLE_R - 60) * easeOut(Math.min(1, d.t / 0.2));
-      else if (d.ph === 'back') b.off = (CFG.PADDLE_R - 60) * (1 - easeInOut(Math.min(1, d.t / 0.5)));
+      else if (d.ph === 'out') b.off = (CFG.PADDLE_R - 36) * easeOut(Math.min(1, d.t / 0.2));
+      else if (d.ph === 'back') b.off = (CFG.PADDLE_R - 36) * (1 - easeInOut(Math.min(1, d.t / 0.5)));
     }
     for (const dc of b.decoys) dc.a += (b.hp < b.max * 0.5 ? 1.0 : 0.7) * dt;
     // 暗さ: 着地してから暗くなり、閃光で一瞬明るくなる
@@ -2196,7 +2196,7 @@ function bossAttack(b) {
       // 噛みつき: パドルの方へ顎を向け、赤い帯の予告の後に突っ込む
       const a = paddleA;
       b.bite = { ph: 'aim', t: 0, a };
-      warns.push({ kind: 'arc', a, half: 0.3, t: 0.9, max: 0.9, fire: () => { if (boss === b && b.bite) { b.bite.ph = 'out'; b.bite.t = 0; } } });
+      warns.push({ kind: 'arc', a, half: 0.3, t: 0.9, max: 0.9, fire: () => { if (boss === b && b.bite) { b.bite.ph = 'out'; b.bite.t = 0; sfx('burst'); } } });
     } else {
       // 閃光: 1秒かけて明るくなる。弾は120度が空いた輪で、空いている場所はパドルから90度以内。飛ぶ方向に予告の線
       b.glowT = 1.0;
@@ -2204,7 +2204,7 @@ function bossAttack(b) {
       for (let i = 0; i < n; i++) {
         const ra = gap + Math.PI / 3 + (TAU - TAU / 3) * i / (n - 1); // 空き(120度)を除いた240度に並べる
         const tx = Math.cos(ra) * CFG.PADDLE_R, ty = Math.sin(ra) * CFG.PADDLE_R, a = Math.atan2(ty - ly, tx - lx);
-        warns.push({ kind: 'line', ox: lx, oy: ly, a, t: 1.0, max: 1.0, fire: () => ebullets.push({ x: lx, y: ly, vx: Math.cos(a) * 80, vy: Math.sin(a) * 80, glowB: true }) });
+        warns.push({ kind: 'line', ox: lx, oy: ly, a, t: 1.0, max: 1.0, keep: true, fire: () => ebullets.push({ x: lx, y: ly, vx: Math.cos(a) * 80, vy: Math.sin(a) * 80, glowB: true }) });
       }
     }
   }
@@ -2233,7 +2233,7 @@ function attackInterval(b) {
   if (b.type === 'div') return 3.4 / b.kf;
   if (b.type === 'shark') return b.hp < b.max * 0.5 ? 2.0 : 2.5;
   if (b.type === 'whale') return b.hp < b.max * 0.5 ? 2.6 : 3.2;
-  if (b.type === 'angler') return b.hp < b.max * 0.5 ? 2.2 : 2.8;
+  if (b.type === 'angler') return b.hp < b.max * 0.5 ? 1.8 : 2.2;
   return b.hp < b.max * 0.6 ? 2.5 : 3.2; // クラーケン
 }
 function updateBossFight(dt) {
@@ -2615,6 +2615,7 @@ function drawDark() {
   for (const ball of balls) hole(ball.x, ball.y, 58);
   const [lx, ly] = angLamp(b, b.la); hole(lx, ly, 70 + 30 * b.glow);
   for (const dc of b.decoys) { const [x, y] = angLamp(b, dc.a); hole(x, y, 70); }
+  if (b.bite) { const [bx, by] = angBody(b); hole(bx, by, 80); } // 噛みつきの間は体が見える
   for (const p of paddleAngles()) hole(Math.cos(p) * CFG.PADDLE_R, Math.sin(p) * CFG.PADDLE_R, 40);
   d.globalCompositeOperation = 'source-over';
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(darkCv, 0, 0); ctx.restore();
@@ -2844,6 +2845,11 @@ function drawBoss(now) {
     ctx.imageSmoothingEnabled = false;
     if (im.complete) ctx.drawImage(im, -w / 2, -h / 2, w, h);
     ctx.imageSmoothingEnabled = true;
+    if (b.bite) {
+      // 噛みつく間は目が赤く光る
+      const al = 0.6 + 0.4 * Math.abs(Math.sin(now / 70));
+      for (const ex of [-12, 12]) { const g = ctx.createRadialGradient(ex, -h * 0.18, 0, ex, -h * 0.18, 8); g.addColorStop(0, 'rgba(255,255,255,' + al + ')'); g.addColorStop(0.35, 'rgba(255,60,60,' + al + ')'); g.addColorStop(1, 'rgba(255,60,60,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ex, -h * 0.18, 8, 0, TAU); ctx.fill(); }
+    }
     ctx.restore();
   } else {
     // チェーン(降りてくる時と退場の時)
