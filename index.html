@@ -434,7 +434,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v1.6.2';
+const VERSION = 'v0.9.3';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -2200,7 +2200,7 @@ function bossAttack(b) {
     } else {
       // 閃光: 1秒かけて明るくなる。弾は120度が空いた輪で、空いている場所はパドルから90度以内。飛ぶ方向に予告の線
       b.glowT = 1.0;
-      const [lx, ly] = angLamp(b, b.la), n = b.hp < b.max * 0.5 ? 9 : 7, gap = paddleA + (Math.random() - 0.5) * Math.PI;
+      const [lx, ly] = angLamp(b, b.la), n = 3, gap = paddleA + (Math.random() - 0.5) * Math.PI;
       for (let i = 0; i < n; i++) {
         const ra = gap + Math.PI / 3 + (TAU - TAU / 3) * i / (n - 1); // 空き(120度)を除いた240度に並べる
         const tx = Math.cos(ra) * CFG.PADDLE_R, ty = Math.sin(ra) * CFG.PADDLE_R, a = Math.atan2(ty - ly, tx - lx);
