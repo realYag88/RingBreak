@@ -434,7 +434,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v0.9.3';
+const VERSION = 'v0.9.4';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -2218,7 +2218,7 @@ function bossAttack(b) {
     } });
   }
   else {
-    const low = b.hp < b.max * 0.6;
+    const low = b.hp < b.max * 0.75; // 弾が3発になる体力
     if (b.cyc % 2 === 0) aimed(0, b.y, low ? 3 : 1, 0.2, 170);
     else { slamAttack(); if (b.hp < b.max * 0.35) aimed(0, b.y, 1, 0, 170); }
   }
@@ -2234,7 +2234,7 @@ function attackInterval(b) {
   if (b.type === 'shark') return b.hp < b.max * 0.5 ? 2.0 : 2.5;
   if (b.type === 'whale') return b.hp < b.max * 0.5 ? 2.6 : 3.2;
   if (b.type === 'angler') return b.hp < b.max * 0.5 ? 1.8 : 2.2;
-  return b.hp < b.max * 0.6 ? 2.5 : 3.2; // クラーケン
+  return b.hp < b.max * 0.6 ? 2.1 : 2.8; // クラーケン
 }
 function updateBossFight(dt) {
   const b = boss;

@@ -41,4 +41,4 @@
 - `caprame-ringbreak-stats` … 通算のプレイ回数・壊したブロック数
 - `caprame-ringbreak-finals` … 倒したラスボス
 
-現在のバージョン: v0.9.3
+現在のバージョン: v0.9.4
