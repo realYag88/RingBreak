@@ -462,7 +462,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v0.10.0';
+const VERSION = 'v0.10.1';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -1249,8 +1249,11 @@ function miss() {
 
 // 広告は、その画面が初めて表示された時に1回だけ読み込む(非表示のまま読み込むと幅が取れないため)
 const adLoaded = {};
+// アドセンスの審査に通るまでは広告枠を出さない(空の白い枠が見えるため)。通ったら true にする
+const ADS_ON = false;
+if (!ADS_ON) for (const el of document.querySelectorAll('.ad-game')) el.style.display = 'none';
 function loadAd(id) {
-  if (adLoaded[id]) return;
+  if (!ADS_ON || adLoaded[id]) return;
   adLoaded[id] = true;
   try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
 }
