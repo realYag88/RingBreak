@@ -43,11 +43,11 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 
 <div id="home" class="screen on">
   <h1>RING<br><b>BREAK</b></h1>
-  <p class="sub">舵輪を回して、迫るリングを砕け</p>
+  <p class="sub" data-en="Turn the wheel. Break the rings closing in.">舵輪を回して、迫るリングを砕け</p>
   <p class="stat" id="bestTxt"></p>
   <div class="btns modeRow"><button class="pri" id="btnStage">STAGE</button><button class="pri" id="btnEndless">ENDLESS</button></div>
-  <button id="btnRank">ランキング</button>
-  <div class="btns homeSub"><button id="btnHow">遊び方</button><button id="btnRecs">記録</button></div>
+  <button id="btnRank" data-en="Ranking">ランキング</button>
+  <div class="btns homeSub"><button id="btnHow" data-en="How to play">遊び方</button><button id="btnRecs" data-en="Records">記録</button></div>
   <p class="sub" id="verTxt"></p>
   <div class="ad-game" id="adHome"><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-4013882237998851" data-ad-slot="1922639370" data-ad-format="horizontal" data-full-width-responsive="false"></ins></div>
 </div>
@@ -71,8 +71,8 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .tog{border-radius:999px;border:1.5px solid #3a4050;min-width:72px}
 .tog.sel{background:var(--acc);border-color:var(--acc);color:#1a0d06}
 </style>
-<button id="btnTro" aria-label="トロフィー"><svg viewBox="0 0 24 24" fill="none" stroke="#ece8e1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5"/><path d="M12 14v4M8 20h8"/></svg></button>
-<button id="btnSet" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="#ece8e1"><circle cx="12" cy="12" r="8.5" stroke-width="3.6" stroke-dasharray="3.3 3.38"/><circle cx="12" cy="12" r="6" stroke-width="2.2"/><circle cx="12" cy="12" r="2.2" stroke-width="1.8"/></svg></button>
+<button id="btnTro" aria-label="トロフィー" data-en-aria="Trophies"><svg viewBox="0 0 24 24" fill="none" stroke="#ece8e1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5"/><path d="M12 14v4M8 20h8"/></svg></button>
+<button id="btnSet" aria-label="設定" data-en-aria="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="#ece8e1"><circle cx="12" cy="12" r="8.5" stroke-width="3.6" stroke-dasharray="3.3 3.38"/><circle cx="12" cy="12" r="6" stroke-width="2.2"/><circle cx="12" cy="12" r="2.2" stroke-width="1.8"/></svg></button>
 
 <style>
 #recs{justify-content:flex-start;padding-top:32px}
@@ -91,14 +91,14 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .recRank b{color:var(--acc)}
 </style>
 <div id="recs" class="screen">
-  <p class="big">記録</p>
+  <p class="big" data-en="Records">記録</p>
   <div class="seg modeTabs" id="recTabs"><button data-recm="endless">ENDLESS</button><button data-recm="stage">STAGE</button></div>
-  <p class="sub">この端末での上位10回</p>
+  <p class="sub" data-en="Top 10 runs on this device">この端末での上位10回</p>
   <ol id="recList"></ol>
-  <p class="recEmpty" id="recEmpty" hidden>まだ記録がありません</p>
-  <div class="btns" id="recBtns"><button class="pri" id="btnRecBack">戻る</button><button id="btnRecClear">記録を消す</button></div>
-  <p class="sub" id="recConfirmTxt" hidden>記録をすべて消します。元に戻せません。</p>
-  <div class="btns" id="recConfirm" hidden><button id="btnRecNo">やめる</button><button class="pri" id="btnRecYes">消す</button></div>
+  <p class="recEmpty" id="recEmpty" hidden data-en="No records yet">まだ記録がありません</p>
+  <div class="btns" id="recBtns"><button class="pri" id="btnRecBack" data-en="Back">戻る</button><button id="btnRecClear" data-en="Clear records">記録を消す</button></div>
+  <p class="sub" id="recConfirmTxt" hidden data-en="This deletes all records and cannot be undone.">記録をすべて消します。元に戻せません。</p>
+  <div class="btns" id="recConfirm" hidden><button id="btnRecNo" data-en="Cancel">やめる</button><button class="pri" id="btnRecYes" data-en="Delete">消す</button></div>
 </div>
 
 <style>
@@ -141,22 +141,22 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <p id="rankMine" hidden></p>
   <ol id="rankList"></ol>
   <p class="recEmpty" id="rankMsg" hidden></p>
-  <div class="btns" id="rankBtnsHome"><button class="pri" id="btnRankBack">戻る</button><button id="btnRankReload">更新</button></div>
-  <button id="btnRankShare" hidden>記録を共有</button>
-  <div class="btns" id="rankBtnsOver" hidden><button class="pri" id="btnRankRetry">もう一度</button><button id="btnRankHome">タイトルへ</button></div>
+  <div class="btns" id="rankBtnsHome"><button class="pri" id="btnRankBack" data-en="Back">戻る</button><button id="btnRankReload" data-en="Refresh">更新</button></div>
+  <button id="btnRankShare" hidden data-en="Share result">記録を共有</button>
+  <div class="btns" id="rankBtnsOver" hidden><button class="pri" id="btnRankRetry" data-en="Retry">もう一度</button><button id="btnRankHome" data-en="Title">タイトルへ</button></div>
 </div>
 
 <div id="entry" class="screen">
   <p class="big">NAME ENTRY</p>
   <p class="stat">SCORE <b id="eScore"></b></p>
   <div id="slots">
-    <div class="slot"><button data-up="0" aria-label="1文字目を次の文字に">▲</button><span class="ch" data-slot="0"></span><button data-dn="0" aria-label="1文字目を前の文字に">▼</button></div>
-    <div class="slot"><button data-up="1" aria-label="2文字目を次の文字に">▲</button><span class="ch" data-slot="1"></span><button data-dn="1" aria-label="2文字目を前の文字に">▼</button></div>
-    <div class="slot"><button data-up="2" aria-label="3文字目を次の文字に">▲</button><span class="ch" data-slot="2"></span><button data-dn="2" aria-label="3文字目を前の文字に">▼</button></div>
+    <div class="slot"><button data-up="0" aria-label="1文字目を次の文字に" data-en-aria="First letter: next">▲</button><span class="ch" data-slot="0"></span><button data-dn="0" aria-label="1文字目を前の文字に" data-en-aria="First letter: previous">▼</button></div>
+    <div class="slot"><button data-up="1" aria-label="2文字目を次の文字に" data-en-aria="Second letter: next">▲</button><span class="ch" data-slot="1"></span><button data-dn="1" aria-label="2文字目を前の文字に" data-en-aria="Second letter: previous">▼</button></div>
+    <div class="slot"><button data-up="2" aria-label="3文字目を次の文字に" data-en-aria="Third letter: next">▲</button><span class="ch" data-slot="2"></span><button data-dn="2" aria-label="3文字目を前の文字に" data-en-aria="Third letter: previous">▼</button></div>
   </div>
-  <p class="sub">舵輪を回して文字を選び、タップで次の文字へ</p>
+  <p class="sub" data-en="Turn the wheel to pick a letter, tap for the next">舵輪を回して文字を選び、タップで次の文字へ</p>
   <p class="sub" id="eErr" hidden></p>
-  <div class="btns"><button id="btnEntryCancel">やめる</button><button class="pri" id="btnEntryOk">登録</button></div>
+  <div class="btns"><button id="btnEntryCancel" data-en="Cancel">やめる</button><button class="pri" id="btnEntryOk" data-en="Submit">登録</button></div>
 </div>
 
 <style>
@@ -175,20 +175,20 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 @media (max-height:640px){#how{padding-top:14px;gap:8px}#how .big{font-size:26px}.howPage{gap:6px}.howPage li{padding:6px 12px;font-size:13.5px;line-height:1.45}#howCaps canvas{width:30px;height:30px}#howCaps b{font-size:14px}#howCaps span{font-size:12px}}
 </style>
 <div id="how" class="screen">
-  <p class="big" id="howTitle">あそびかた</p>
+  <p class="big" id="howTitle" data-en="How to play">あそびかた</p>
   <ul class="howPage" id="howBasic">
-    <li>円状のブロック崩しです。</li>
-    <li>STAGEはLv5ごとにボスが現れ、Lv20のラスボスを倒すとクリアです。ボスの弾をよけながら、白い球を当ててください。ENDLESSは終わりなく続きます。</li>
-    <li>舵輪を回すと、ギアでつながったパドルが回ります。</li>
-    <li>球は外側へ引っぱられます。</li>
-    <li>ブロックは一定時間で増え、赤い線に届くと残機が1つ減ります。</li>
-    <li>経験値の粒を拾うとレベルアップして装備を1つ選べます。ENDLESSで持てる装備は3種類までで、4種類目を選ぶと今の装備と入れ替えになります。</li>
-    <li>右上の歯車から、ギアの感度(1倍〜2倍)とギアのサイズ(標準・大きい舵輪)を変えられます。</li>
-    <li>右上のトロフィーから、達成した記録の一覧を見られます。</li>
+    <li data-en="A circular block breaker.">円状のブロック崩しです。</li>
+    <li data-en="In STAGE, a boss appears every 5 levels. Beat the final boss at Lv 20 to clear the game. Dodge the attacks and hit the boss with the white ball. ENDLESS never ends.">STAGEはLv5ごとにボスが現れ、Lv20のラスボスを倒すとクリアです。ボスの弾をよけながら、白い球を当ててください。ENDLESSは終わりなく続きます。</li>
+    <li data-en="Turn the wheel to move the paddle.">舵輪を回すと、ギアでつながったパドルが回ります。</li>
+    <li data-en="The ball is pulled outward.">球は外側へ引っぱられます。</li>
+    <li data-en="New blocks keep coming. You lose a life when they reach the red line.">ブロックは一定時間で増え、赤い線に届くと残機が1つ減ります。</li>
+    <li data-en="Catch XP orbs to level up and pick an upgrade. In ENDLESS you can hold 3 kinds. Picking a 4th replaces one of them.">経験値の粒を拾うとレベルアップして装備を1つ選べます。ENDLESSで持てる装備は3種類までで、4種類目を選ぶと今の装備と入れ替えになります。</li>
+    <li data-en="Gear icon (top right): wheel sensitivity and size.">右上の歯車から、ギアの感度(1倍〜2倍)とギアのサイズ(標準・大きい舵輪)を変えられます。</li>
+    <li data-en="Trophy icon (top right): your trophies.">右上のトロフィーから、達成した記録の一覧を見られます。</li>
   </ul>
   <ul class="howPage" id="howCaps" hidden></ul>
   <div class="dots"><i id="howDot0"></i><i id="howDot1"></i></div>
-  <div class="btns"><button id="btnHowL">タイトルへ</button><button class="pri" id="btnHowR">次へ</button></div>
+  <div class="btns"><button id="btnHowL" data-en="Title">タイトルへ</button><button class="pri" id="btnHowR" data-en="Next">次へ</button></div>
 </div>
 
 <style>
@@ -218,22 +218,27 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <p class="big">TROPHY</p>
   <p id="troCount"></p>
   <ul id="troList"></ul>
-  <div class="btns"><button class="pri" id="btnTroBack">戻る</button></div>
+  <div class="btns"><button class="pri" id="btnTroBack" data-en="Back">戻る</button></div>
 </div>
 <div id="troToast"></div>
 <div id="testTag" hidden>TEST</div>
 <style>#testTag{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;font-size:11px;font-weight:700;letter-spacing:.15em;color:#1a0d06;background:#ff4d4d;border-radius:6px;padding:2px 8px}</style>
 
+<style>
+/* 高さの低い画面(iPhone SEなど)でも、設定が1画面に収まるように詰める */
+@media (max-height:640px){#set{padding-top:12px;padding-bottom:10px;gap:8px}#set .big{font-size:26px;margin:0}#set .setList{gap:6px}#set .setList .row{padding-top:6px;padding-bottom:6px}#set>button{padding-top:9px;padding-bottom:9px}}
+</style>
 <div id="set" class="screen">
-  <p class="big">設定</p>
+  <p class="big" data-en="Settings">設定</p>
   <div class="setList">
-    <div class="row"><span>ギアの組み方</span><div class="seg"><button data-gear="std">標準</button><button data-gear="big">大きい舵輪</button></div></div>
-    <div class="row col"><span>ギアの感度(舵輪1周でリングが回る量)</span><div class="seg"><button data-sens="gear">ギアどおり</button><button data-sens="1">1倍</button><button data-sens="1.5">1.5倍</button><button data-sens="2">2倍</button></div></div>
-    <div class="row"><span>効果音</span><button class="tog" id="tgSe"></button></div>
-    <div class="row"><span>ギアの音</span><button class="tog" id="tgTick"></button></div>
+    <div class="row"><span>言語 / Language</span><div class="seg"><button data-setlang="ja">日本語</button><button data-setlang="en">English</button></div></div>
+    <div class="row"><span data-en="Wheel size">ギアの組み方</span><div class="seg"><button data-gear="std" data-en="Standard">標準</button><button data-gear="big" data-en="Large">大きい舵輪</button></div></div>
+    <div class="row col"><span data-en="Sensitivity (paddle turns per wheel turn)">ギアの感度(舵輪1周でリングが回る量)</span><div class="seg"><button data-sens="gear" data-en="Geared">ギアどおり</button><button data-sens="1" data-en="1x">1倍</button><button data-sens="1.5" data-en="1.5x">1.5倍</button><button data-sens="2" data-en="2x">2倍</button></div></div>
+    <div class="row"><span data-en="Sound effects">効果音</span><button class="tog" id="tgSe"></button></div>
+    <div class="row"><span data-en="Gear sound">ギアの音</span><button class="tog" id="tgTick"></button></div>
   </div>
-  <button class="pri" id="btnResume">再開</button>
-  <button id="btnQuit">タイトルに戻る</button>
+  <button class="pri" id="btnResume" data-en="Resume">再開</button>
+  <button id="btnQuit" data-en="Quit to title">タイトルに戻る</button>
 </div>
 
 <style>
@@ -264,9 +269,9 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 </style>
 <div id="lvup" class="screen">
   <p class="big" id="lvTitle">LEVEL UP</p>
-  <p class="sub" id="lvSub">装備を1つ選んでください</p>
+  <p class="sub" id="lvSub" data-en="Choose an upgrade">装備を1つ選んでください</p>
   <div id="cards"></div>
-  <div id="eqBox" hidden><p>今の装備</p><div id="eqSlots"></div></div>
+  <div id="eqBox" hidden><p data-en="Current upgrades">今の装備</p><div id="eqSlots"></div></div>
 </div>
 
 <style>
@@ -304,21 +309,44 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
     </div>
     <p class="recWhy" id="overWhy"></p>
     <div class="recMain"><div><span>TIME</span><b id="rTime"></b></div><div><span>LEVEL</span><b id="rLv"></b></div></div>
-    <div class="recScore"><span>SCORE</span><b id="rScore"></b><em id="rBest" hidden>BEST更新</em></div>
+    <div class="recScore"><span>SCORE</span><b id="rScore"></b><em id="rBest" hidden data-en="NEW BEST">BEST更新</em></div>
     <p class="recRank" id="rRank"></p>
     <div class="recSub" id="rSub"></div>
     <div class="bossLine" id="rBoss" hidden></div>
     <div class="recEq" id="rEq"></div>
     <div class="recTro" id="rTro" hidden></div>
   </div>
-  <div class="btns"><button id="btnEntry">ランキングに登録</button><button id="btnShare">共有</button></div>
+  <div class="btns"><button id="btnEntry" data-en="Submit score">ランキングに登録</button><button id="btnShare" data-en="Share">共有</button></div>
   <p class="sub" id="rEntryHint"></p>
-  <div class="btns"><button class="pri" id="btnRetry">もう一度</button><button id="btnHome">タイトルへ</button></div>
+  <div class="btns"><button class="pri" id="btnRetry" data-en="Retry">もう一度</button><button id="btnHome" data-en="Title">タイトルへ</button></div>
   <div class="ad-game" id="adOver"><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-4013882237998851" data-ad-slot="1922639370" data-ad-format="horizontal" data-full-width-responsive="false"></ins></div>
 </div>
 
 <script>
 {
+// ===== 表示する言語 =====
+// 最初はブラウザの言語が日本語なら日本語、それ以外は英語。設定で切り替えると覚えておく(カプラメーのサイトと同じキー)
+const LANG_KEY = 'caprame-lang';
+let lang = (() => {
+  try { const v = localStorage.getItem(LANG_KEY); if (v === 'ja' || v === 'en') return v; } catch (e) {}
+  return /^ja\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || 'ja') ? 'ja' : 'en';
+})();
+const tr = (ja, en) => lang === 'en' ? en : ja;
+// 順位の表示(3位 / #3)
+const rankTxt = n => tr(n + '位', '#' + n);
+// HTMLに直接書いてある文字を、data-en の英語と入れ替える
+function applyLang() {
+  document.documentElement.lang = lang;
+  for (const el of document.querySelectorAll('[data-en]')) {
+    if (el.dataset.ja === undefined) el.dataset.ja = el.textContent;
+    el.textContent = lang === 'en' ? el.dataset.en : el.dataset.ja;
+  }
+  for (const el of document.querySelectorAll('[data-en-aria]')) {
+    if (el.dataset.jaAria === undefined) el.dataset.jaAria = el.getAttribute('aria-label');
+    el.setAttribute('aria-label', lang === 'en' ? el.dataset.enAria : el.dataset.jaAria);
+  }
+}
+applyLang();
 // ===== 調整用の数値 =====
 const CFG = {
   R: 180,              // フィールドの半径(ゲーム内の単位)
@@ -395,15 +423,15 @@ const CFG = {
 };
 // 装備: 名前, 短い名前, 最大レベル, 説明
 const EQUIP = {
-  ext:    { name: 'パドル延長', short: '延長', max: 5, desc: lv => 'パドルの長さ +' + Math.round(CFG.EXT_PER_LV * 100 * lv) + '%' },
-  twin:   { name: '対のパドル', short: '対',   max: 2, desc: lv => (lv === 1 ? '反対側に2枚目のパドル' : 'パドル3枚を均等に配置') + '(ボス戦中は消え、パドルが' + TWIN_BOSS * 100 * lv + '%長くなる)' },
-  ball:   { name: '球+1',       short: '球',   max: 3, desc: lv => '発射する球が ' + (1 + lv) + ' 個' },
-  pierce: { name: '貫通',       short: '貫通', max: 3, desc: lv => '打ち返してから ' + lv + ' 個まで、跳ね返らずに壊して進む' },
-  blast:  { name: '爆発',       short: '爆発', max: 3, desc: lv => '当たった周り(半径' + CFG.BLAST_PER_LV * lv + ')にも1ダメージ' },
-  turret: { name: '砲台',       short: '砲台', max: 3, desc: lv => 'リングに砲台 ' + lv + ' 基。' + CFG.TURRET_INT + '秒ごとに中心へ撃つ' },
-  magnet: { name: '磁力',       short: '磁力', max: 3, desc: lv => '経験値の粒をパドルへ引き寄せる(範囲 Lv' + lv + ')' },
-  capup:  { name: 'カプセル率アップ', short: 'カプセル', max: 3, desc: lv => 'カプセルが出る確率 ' + ((CFG.CAPSULE_RATE + CFG.CAP_PER_LV * lv) * 100).toFixed(1) + '%' },
-  curve:  { name: 'カーブショット', short: 'カーブ', max: 3, desc: lv => 'パドルの両端(各' + Math.round(CFG.CURVE_LV[lv] * 100) + '%)で打ち返すと、盤面の中央へまっすぐ飛ぶ' }
+  ext:    { get name() { return tr('パドル延長', 'Longer Paddle'); }, get short() { return tr('延長', 'Long'); }, max: 5, desc: lv => tr('パドルの長さ +' + Math.round(CFG.EXT_PER_LV * 100 * lv) + '%', 'Paddle length +' + Math.round(CFG.EXT_PER_LV * 100 * lv) + '%') },
+  twin:   { get name() { return tr('対のパドル', 'Twin Paddle'); }, get short() { return tr('対', 'Twin'); },   max: 2, desc: lv => tr((lv === 1 ? '反対側に2枚目のパドル' : 'パドル3枚を均等に配置') + '(ボス戦中は消え、パドルが' + TWIN_BOSS * 100 * lv + '%長くなる)', (lv === 1 ? 'A second paddle on the opposite side' : 'Three evenly spaced paddles') + ' (in boss fights: one paddle, ' + TWIN_BOSS * 100 * lv + '% longer)') },
+  ball:   { get name() { return tr('球+1', 'Extra Ball'); }, get short() { return tr('球', 'Ball'); },   max: 3, desc: lv => tr('発射する球が ' + (1 + lv) + ' 個', 'Launch ' + (1 + lv) + ' balls') },
+  pierce: { get name() { return tr('貫通', 'Pierce'); }, get short() { return tr('貫通', 'Pierce'); }, max: 3, desc: lv => tr('打ち返してから ' + lv + ' 個まで、跳ね返らずに壊して進む', 'After each hit, the ball breaks through ' + lv + (lv === 1 ? ' block' : ' blocks') + ' without bouncing') },
+  blast:  { get name() { return tr('爆発', 'Blast'); }, get short() { return tr('爆発', 'Blast'); }, max: 3, desc: lv => tr('当たった周り(半径' + CFG.BLAST_PER_LV * lv + ')にも1ダメージ', 'Hits also deal 1 damage around them (radius ' + CFG.BLAST_PER_LV * lv + ')') },
+  turret: { get name() { return tr('砲台', 'Turret'); }, get short() { return tr('砲台', 'Turret'); }, max: 3, desc: lv => tr('リングに砲台 ' + lv + ' 基。' + CFG.TURRET_INT + '秒ごとに中心へ撃つ', lv + (lv === 1 ? ' turret' : ' turrets') + ' on the ring, firing at the center every ' + CFG.TURRET_INT + ' s') },
+  magnet: { get name() { return tr('磁力', 'Magnet'); }, get short() { return tr('磁力', 'Magnet'); }, max: 3, desc: lv => tr('経験値の粒をパドルへ引き寄せる(範囲 Lv' + lv + ')', 'Pulls XP orbs toward the paddle (range Lv ' + lv + ')') },
+  capup:  { get name() { return tr('カプセル率アップ', 'Capsule Rate Up'); }, get short() { return tr('カプセル', 'Capsule'); }, max: 3, desc: lv => tr('カプセルが出る確率 ' + ((CFG.CAPSULE_RATE + CFG.CAP_PER_LV * lv) * 100).toFixed(1) + '%', 'Capsule drop rate ' + ((CFG.CAPSULE_RATE + CFG.CAP_PER_LV * lv) * 100).toFixed(1) + '%') },
+  curve:  { get name() { return tr('カーブショット', 'Curve Shot'); }, get short() { return tr('カーブ', 'Curve'); }, max: 3, desc: lv => tr('パドルの両端(各' + Math.round(CFG.CURVE_LV[lv] * 100) + '%)で打ち返すと、盤面の中央へまっすぐ飛ぶ', 'Hits from the paddle tips (' + Math.round(CFG.CURVE_LV[lv] * 100) + '% each) fly straight to the center') }
 };
 // 貫通と爆発はどちらか一方だけ(隠し仕様)
 const EXCL = { pierce: 'blast', blast: 'pierce' };
@@ -434,7 +462,7 @@ let ringTimer = 0, ringsSpawned = 0, turretTimer = 0;
 let missFlash = 0, overWhy = '';
 const eq = {};
 
-const VERSION = 'v0.9.4';
+const VERSION = 'v0.10.0';
 // テストプレイ: URLに ?test=kraken / pulse / monolith / tri を付けると、そのボス戦から始まる(記録・ランキング・トロフィーなし)
 const TEST = (() => {
   try {
@@ -791,31 +819,31 @@ function renderSlots(drop) {
   const own = owned(), html = [];
   for (let i = 0; i < CFG.EQ_SLOTS; i++) {
     const k = own[i];
-    if (!k) { html.push('<div class="eslot empty">空き</div>'); continue; }
+    if (!k) { html.push('<div class="eslot empty">' + tr('空き', 'Empty') + '</div>'); continue; }
     const d = EQUIP[k], dots = '●'.repeat(eq[k]) + '○'.repeat(d.max - eq[k]);
-    if (drop) html.push('<button class="eslot drop" data-drop="' + k + '" data-new="' + drop + '"><b>' + d.short + ' Lv' + eq[k] + '</b><i>' + dots + '</i><span>外す</span></button>');
+    if (drop) html.push('<button class="eslot drop" data-drop="' + k + '" data-new="' + drop + '"><b>' + d.short + ' Lv' + eq[k] + '</b><i>' + dots + '</i><span>' + tr('外す', 'Replace') + '</span></button>');
     else html.push('<div class="eslot' + (curPicks.includes(k) ? ' up' : '') + '"><b>' + d.short + ' Lv' + eq[k] + '</b><i>' + dots + '</i></div>');
   }
   $('eqSlots').innerHTML = html.join('');
 }
 function renderPicks() {
   renderSlots();
-  $('lvSub').textContent = slotsFull() ? '装備を1つ選んでください(持てるのは' + CFG.EQ_SLOTS + '種類まで)' : '装備を1つ選んでください';
+  $('lvSub').textContent = slotsFull() ? tr('装備を1つ選んでください(持てるのは' + CFG.EQ_SLOTS + '種類まで)', 'Choose an upgrade (you can hold ' + CFG.EQ_SLOTS + ' kinds)') : tr('装備を1つ選んでください', 'Choose an upgrade');
   $('cards').innerHTML = curPicks.map(k => {
-    if (k === 'life') return '<button class="card" data-k="life"><b>残機+1</b><span>残機を1つ増やす(最大' + CFG.MAX_LIVES + ')</span></button>';
-    if (k === 'score') return '<button class="card" data-k="score"><b>スコア+' + CFG.SCORE_PICK + '</b><span>スコアを' + CFG.SCORE_PICK + '点増やす</span></button>';
+    if (k === 'life') return '<button class="card" data-k="life"><b>' + tr('残機+1', 'Extra Life') + '</b><span>' + tr('残機を1つ増やす(最大' + CFG.MAX_LIVES + ')', 'Gain one life (max ' + CFG.MAX_LIVES + ')') + '</span></button>';
+    if (k === 'score') return '<button class="card" data-k="score"><b>' + tr('スコア+', 'Score +') + CFG.SCORE_PICK + '</b><span>' + tr('スコアを' + CFG.SCORE_PICK + '点増やす', 'Gain ' + CFG.SCORE_PICK + ' points') + '</span></button>';
     const d = EQUIP[k], nl = eq[k] + 1, swap = !eq[k] && slotsFull();
-    return '<button class="card" data-k="' + k + '"><b>' + d.name + ' Lv' + nl + (swap ? ' <em>入れ替え</em>' : '') + '</b><span>' + d.desc(nl) + '</span></button>';
+    return '<button class="card" data-k="' + k + '"><b>' + d.name + ' Lv' + nl + (swap ? ' <em>' + tr('入れ替え', 'Swap') + '</em>' : '') + '</b><span>' + d.desc(nl) + '</span></button>';
   }).join('');
 }
 // 4種類目を選んだ時: 外す装備を選ぶ
 let swapAt = 0;
 function renderSwap(k) {
   swapAt = performance.now(); // 続けてタップしても、すぐ下の装備を外さないようにする
-  $('lvSub').textContent = '外す装備を下から選んでください(外した装備はレベル0に戻ります)';
+  $('lvSub').textContent = tr('外す装備を下から選んでください(外した装備はレベル0に戻ります)', 'Choose one to replace (it resets to Lv 0)');
   const d = EQUIP[k];
-  $('cards').innerHTML = '<div class="card chosen"><b>' + d.name + ' Lv1 <em>入れ替え</em></b><span>' + d.desc(1) + '</span></div>'
-    + '<button class="card back" data-cancel="1"><b>やめる</b><span>選び直す</span></button>';
+  $('cards').innerHTML = '<div class="card chosen"><b>' + d.name + ' Lv1 <em>' + tr('入れ替え', 'Swap') + '</em></b><span>' + d.desc(1) + '</span></div>'
+    + '<button class="card back" data-cancel="1"><b>' + tr('やめる', 'Cancel') + '</b><span>' + tr('選び直す', 'Choose again') + '</span></button>';
   renderSlots(k);
 }
 function pickEquip(k) {
@@ -974,12 +1002,12 @@ function breakBlock(b, fromBurst) {
 
 // ===== カプセル =====
 const CAPSULES = {
-  outer:   { name: '外周破壊',   color: '#ffd166' },
-  diag:    { name: '対角線破壊', color: '#f72585' },
-  cross:   { name: '十字破壊',   color: '#b388ff' },
-  life:    { name: '残機+1',     color: '#ff7a45' },
-  omni:    { name: '全方位',     color: '#ffffff' },
-  barrier: { name: 'バリア',     color: '#4cc9f0' }
+  outer:   { get name() { return tr('外周破壊', 'Outer Ring'); },   color: '#ffd166' },
+  diag:    { get name() { return tr('対角線破壊', 'Line'); }, color: '#f72585' },
+  cross:   { get name() { return tr('十字破壊', 'Cross'); },   color: '#b388ff' },
+  life:    { get name() { return tr('残機+1', 'Extra Life'); },     color: '#ff7a45' },
+  omni:    { get name() { return tr('全方位', 'Full Circle'); },     color: '#ffffff' },
+  barrier: { get name() { return tr('バリア', 'Barrier'); },     color: '#4cc9f0' }
 };
 function dropCapsule(x, y) {
   const W = CFG.CAPSULE_W, keys = Object.keys(W);
@@ -1201,7 +1229,7 @@ function updateRings(dt) {
     lives--; stageLost++;
     missFlash = 0.35;
     sfx('miss');
-    if (lives <= 0) { gameOver('リングが外周まで届きました'); return outerMost; }
+    if (lives <= 0) { gameOver(tr('リングが外周まで届きました', 'The rings reached the edge')); return outerMost; }
     const outer = new Set(outerRing());
     blocks = blocks.filter(b => !outer.has(b));
     bursts = bursts.filter(x => !outer.has(x[0]));
@@ -1215,7 +1243,7 @@ function miss() {
   lives--; stageLost++;
   sfx('miss');
   missFlash = 0.35;
-  if (lives <= 0) gameOver('残機がなくなりました');
+  if (lives <= 0) gameOver(tr('残機がなくなりました', 'You ran out of lives'));
   else readyBall();
 }
 
@@ -1238,13 +1266,13 @@ function gameOver(why) {
   const d = new Date(), p2 = n => String(n).padStart(2, '0');
   const stLabel = TEST ? (stageReached >= 5 ? 'BOSS DOWN' : 'BOSS TEST') : stageReached >= 5 ? 'ALL CLEAR' : 'STAGE ' + stageReached;
   $('recVer').textContent = (TEST ? 'TEST ・ ' : '') + (mode === 'stage' ? stLabel : 'ENDLESS') + ' ・ ' + VERSION + ' ・ ' + d.getFullYear() + '/' + p2(d.getMonth() + 1) + '/' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
-  $('overWhy').textContent = TEST ? (stageReached >= 5 ? 'ボスを倒しました' : 'ボス戦で' + why) : mode !== 'stage' ? why : stageReached >= 5 ? '全ステージクリア！ クリアタイム ' + fmtTime(clearTime) : 'STAGE ' + stageReached + ' で' + why;
+  $('overWhy').textContent = TEST ? (stageReached >= 5 ? tr('ボスを倒しました', 'Boss defeated') : tr('ボス戦で', 'Boss fight: ') + why) : mode !== 'stage' ? why : stageReached >= 5 ? tr('全ステージクリア！ クリアタイム ', 'All stages clear! Time ') + fmtTime(clearTime) : 'STAGE ' + stageReached + tr(' で', ': ') + why;
   $('rTime').textContent = fmtTime(elapsed);
   $('rLv').textContent = level;
   $('rScore').textContent = score;
-  $('rSub').textContent = '壊したブロック ' + blocksBroken + ' ・ 拾ったカプセル ' + capsTaken + (mode === 'stage' ? ' ・ 到達 ' + stLabel : ' ・ BEST ' + best);
+  $('rSub').textContent = tr('壊したブロック ', 'Blocks ') + blocksBroken + tr(' ・ 拾ったカプセル ', ' ・ Capsules ') + capsTaken + (mode === 'stage' ? tr(' ・ 到達 ', ' ・ ') + stLabel : ' ・ BEST ' + best);
   const eqs = EQ_KEYS.filter(k => eq[k]).map(k => EQUIP[k].short + ' ' + eq[k]);
-  $('rEq').innerHTML = (eqs.length ? eqs : ['装備なし']).map(t => '<span>' + t + '</span>').join('');
+  $('rEq').innerHTML = (eqs.length ? eqs : [tr('装備なし', 'No upgrades')]).map(t => '<span>' + t + '</span>').join('');
   // 自分の記録ランキングに追加(スコアの高い順に上位10件)
   const rec = { score, time: Math.floor(elapsed), level, eq: { ...eq }, gear: settings.gear, date: d.getFullYear() + '/' + p2(d.getMonth() + 1) + '/' + p2(d.getDate()) };
   const lostTo = mode === 'stage' && stageReached < 5 && phase === 'boss' && boss && boss.hp > 0 ? boss.type : null;
@@ -1260,12 +1288,12 @@ function gameOver(why) {
     if (mode === 'stage') isBest = rank === 1;
   }
   $('rBest').hidden = !isBest;
-  $('rRank').innerHTML = TEST ? 'テストプレイ(記録は残りません)' : rank ? '自分の記録で <b>' + rank + '位</b>' : '自分の記録ではランク外';
+  $('rRank').innerHTML = TEST ? tr('テストプレイ(記録は残りません)', 'Test play (not recorded)') : rank ? tr('自分の記録で', 'Your records:') + ' <b>' + rankTxt(rank) + '</b>' : tr('自分の記録ではランク外', 'Not in your top 10');
   // オンラインランキングに送る内容
   lastRun = { score, time: Math.floor(elapsed), level, blocks: blocksBroken, caps: capsTaken, gear: settings.gear, mode };
   if (mode === 'stage') { lastRun.stage = stageReached; lastRun.clear_time = stageReached >= 5 ? Math.floor(clearTime) : null; lastRun.bosses = runBosses.slice(); lastRun.lost = lostTo; }
   const bl = mode === 'stage' ? bossLine(runBosses, lostTo) : '';
-  $('rBoss').hidden = !bl; $('rBoss').innerHTML = bl ? '撃破: ' + (runBosses.length ? '' : 'なし ・ ') + bl : '';
+  $('rBoss').hidden = !bl; $('rBoss').innerHTML = bl ? tr('撃破: ', 'Beaten: ') + (runBosses.length ? '' : tr('なし ・ ', 'none ・ ')) + bl : '';
   submitted = false;
   $('btnEntry').hidden = score <= 0 || !!TEST;
   shareInfo = { score, time: elapsed, level, blocks: blocksBroken, caps: capsTaken, eqs, stamp: $('recVer').textContent, name: null, rank: null, label: mode === 'stage' ? stLabel : null };
@@ -1288,9 +1316,17 @@ function show(id) {
 function refreshSettings() {
   for (const b of document.querySelectorAll('[data-gear]')) b.classList.toggle('sel', b.dataset.gear === settings.gear);
   for (const b of document.querySelectorAll('[data-sens]')) b.classList.toggle('sel', b.dataset.sens === String(settings.sens));
-  for (const [id, k] of [['tgSe', 'se'], ['tgTick', 'tick']]) { $(id).textContent = settings[k] ? 'オン' : 'オフ'; $(id).classList.toggle('sel', settings[k]); }
+  for (const [id, k] of [['tgSe', 'se'], ['tgTick', 'tick']]) { $(id).textContent = settings[k] ? tr('オン', 'On') : tr('オフ', 'Off'); $(id).classList.toggle('sel', settings[k]); }
+  for (const b of document.querySelectorAll('[data-setlang]')) b.classList.toggle('sel', b.dataset.setlang === lang);
   $('btnQuit').hidden = prevState === 'home';
 }
+for (const b of document.querySelectorAll('[data-setlang]')) b.onclick = () => {
+  lang = b.dataset.setlang;
+  try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+  applyLang();
+  $('howCaps').textContent = ''; // 遊び方のカプセル一覧は、次に開いた時に作り直す
+  refreshSettings();
+};
 function openSettings() {
   if (state === 'cut') return;
   prevState = state;
@@ -1405,8 +1441,8 @@ function renderRecords() {
   $('recList').innerHTML = list.map((r, i) => {
     const eqs = r.eq ? EQ_KEYS.filter(k => r.eq[k]).map(k => EQUIP[k].short + r.eq[k]).join(' ') : '';
     const st = recMode === 'stage' ? (r.stage >= 5 ? 'CLEAR ' + fmtTime(r.clear || r.time) : 'STAGE ' + r.stage) : null;
-    const meta = [st, r.date, r.time != null ? fmtTime(r.time) : null, r.level != null ? 'LV ' + r.level : null, r.gear ? (r.gear === 'big' ? '大きい舵輪' : '標準') : null, eqs].filter(Boolean).map(t => '<span>' + t + '</span>').join(' ・ ');
-    return '<li' + (i === 0 ? ' class="top"' : '') + '><span class="no">' + (i + 1) + '</span><span class="sc">' + r.score + '</span><span class="meta">' + (meta || '以前のベストスコア') + '</span>'
+    const meta = [st, r.date, r.time != null ? fmtTime(r.time) : null, r.level != null ? 'LV ' + r.level : null, r.gear ? (r.gear === 'big' ? tr('大きい舵輪', 'Large wheel') : tr('標準', 'Standard')) : null, eqs].filter(Boolean).map(t => '<span>' + t + '</span>').join(' ・ ');
+    return '<li' + (i === 0 ? ' class="top"' : '') + '><span class="no">' + (i + 1) + '</span><span class="sc">' + r.score + '</span><span class="meta">' + (meta || tr('以前のベストスコア', 'Previous best score')) + '</span>'
       + (recMode === 'stage' && (r.bosses || r.lost) ? '<span class="bossLine">' + (bossLine(r.bosses, r.lost) || '') + '</span>' : '') + '</li>';
   }).join('');
   setConfirm(false);
@@ -1431,26 +1467,26 @@ $('btnRecYes').onclick = () => {
 // ===== トロフィー(この端末のブラウザに保存。v1.1.0から数える) =====
 const TRO_KEY = 'caprame-ringbreak-trophies', TRO_STATS_KEY = 'caprame-ringbreak-stats';
 const TROPHIES = [
-  { id: 'firstBoss', g: 'STAGE', name: '初陣', desc: '中ボスを1体倒す' },
-  { id: 'threeBoss', g: 'STAGE', name: '三連撃破', desc: '1回のプレイで中ボスを3体倒す' },
-  { id: 'clear', g: 'STAGE', name: '深海の主', desc: 'STAGEをクリアする' },
-  { id: 'speedClear', g: 'STAGE', name: '速攻', desc: 'STAGEを10分以内にクリアする' },
-  { id: 'noLoss', g: 'STAGE', name: '無傷', desc: '1つのステージを、残機を減らさずに越える' },
-  { id: 'noHit', g: 'STAGE', name: '見切り', desc: 'ボス戦で一度も攻撃を受けずにボスを倒す' },
-  { id: 'quickBoss', g: 'STAGE', name: '瞬殺', desc: '中ボスを30秒以内に倒す' },
-  { id: 'lastLife', g: 'STAGE', name: '崖っぷち', desc: '残機が1の状態でボスを倒す' },
-  { id: 'e5', g: 'ENDLESS', name: '5分', desc: '5分生き残る' },
-  { id: 'e10', g: 'ENDLESS', name: '10分', desc: '10分生き残る' },
-  { id: 'e15', g: 'ENDLESS', name: '15分', desc: '15分生き残る' },
-  { id: 's10k', g: 'ENDLESS', name: '1万点', desc: 'スコア10000点を取る' },
-  { id: 's30k', g: 'ENDLESS', name: '3万点', desc: 'スコア30000点を取る' },
-  { id: 'allCaps', g: '共通', name: 'コンプリート', desc: '1回のプレイでカプセルを6種類すべて拾う' },
-  { id: 'fullEq', g: '共通', name: 'フル装備', desc: '1回のプレイで装備を5種類最大にする' },
-  { id: 'b1000', g: '共通', name: '破砕機', desc: '1回のプレイでブロックを1000個壊す' },
-  { id: 'burst20', g: '共通', name: '一網打尽', desc: '一斉破壊のカプセル1個で、ブロックを20個以上壊す' },
-  { id: 'plays50', g: '共通', name: '常連', desc: '通算50回遊ぶ' },
-  { id: 'tb10000', g: '共通', name: '解体屋', desc: '通算でブロックを10000個壊す' },
-  { id: 'ranker', g: '共通', name: 'ランカー', desc: 'オンラインランキング(DAY)でトップ10に入る' }
+  { id: 'firstBoss', g: 'STAGE', get name() { return tr('初陣', 'First Blood'); }, get desc() { return tr('中ボスを1体倒す', 'Beat a mid-boss'); } },
+  { id: 'threeBoss', g: 'STAGE', get name() { return tr('三連撃破', 'Triple Kill'); }, get desc() { return tr('1回のプレイで中ボスを3体倒す', 'Beat 3 mid-bosses in one run'); } },
+  { id: 'clear', g: 'STAGE', get name() { return tr('深海の主', 'Lord of the Deep'); }, get desc() { return tr('STAGEをクリアする', 'Clear STAGE'); } },
+  { id: 'speedClear', g: 'STAGE', get name() { return tr('速攻', 'Speedrun'); }, get desc() { return tr('STAGEを10分以内にクリアする', 'Clear STAGE within 10 minutes'); } },
+  { id: 'noLoss', g: 'STAGE', get name() { return tr('無傷', 'Unscathed'); }, get desc() { return tr('1つのステージを、残機を減らさずに越える', 'Clear a stage without losing a life'); } },
+  { id: 'noHit', g: 'STAGE', get name() { return tr('見切り', 'Untouchable'); }, get desc() { return tr('ボス戦で一度も攻撃を受けずにボスを倒す', 'Beat a boss without being hit'); } },
+  { id: 'quickBoss', g: 'STAGE', get name() { return tr('瞬殺', 'Quick Kill'); }, get desc() { return tr('中ボスを30秒以内に倒す', 'Beat a mid-boss within 30 seconds'); } },
+  { id: 'lastLife', g: 'STAGE', get name() { return tr('崖っぷち', 'On the Edge'); }, get desc() { return tr('残機が1の状態でボスを倒す', 'Beat a boss with 1 life left'); } },
+  { id: 'e5', g: 'ENDLESS', get name() { return tr('5分', '5 Minutes'); }, get desc() { return tr('5分生き残る', 'Survive 5 minutes'); } },
+  { id: 'e10', g: 'ENDLESS', get name() { return tr('10分', '10 Minutes'); }, get desc() { return tr('10分生き残る', 'Survive 10 minutes'); } },
+  { id: 'e15', g: 'ENDLESS', get name() { return tr('15分', '15 Minutes'); }, get desc() { return tr('15分生き残る', 'Survive 15 minutes'); } },
+  { id: 's10k', g: 'ENDLESS', get name() { return tr('1万点', '10,000 Points'); }, get desc() { return tr('スコア10000点を取る', 'Score 10,000'); } },
+  { id: 's30k', g: 'ENDLESS', get name() { return tr('3万点', '30,000 Points'); }, get desc() { return tr('スコア30000点を取る', 'Score 30,000'); } },
+  { id: 'allCaps', get g() { return tr('共通', 'GENERAL'); }, get name() { return tr('コンプリート', 'Complete'); }, get desc() { return tr('1回のプレイでカプセルを6種類すべて拾う', 'Catch all 6 kinds of capsules in one run'); } },
+  { id: 'fullEq', get g() { return tr('共通', 'GENERAL'); }, get name() { return tr('フル装備', 'Fully Equipped'); }, get desc() { return tr('1回のプレイで装備を5種類最大にする', 'Max out 5 kinds of upgrades in one run'); } },
+  { id: 'b1000', get g() { return tr('共通', 'GENERAL'); }, get name() { return tr('破砕機', 'Crusher'); }, get desc() { return tr('1回のプレイでブロックを1000個壊す', 'Break 1,000 blocks in one run'); } },
+  { id: 'burst20', get g() { return tr('共通', 'GENERAL'); }, get name() { return tr('一網打尽', 'Clean Sweep'); }, get desc() { return tr('一斉破壊のカプセル1個で、ブロックを20個以上壊す', 'Break 20 or more blocks with one capsule'); } },
+  { id: 'plays50', get g() { return tr('共通', 'GENERAL'); }, get name() { return tr('常連', 'Regular'); }, get desc() { return tr('通算50回遊ぶ', 'Play 50 times'); } },
+  { id: 'tb10000', get g() { return tr('共通', 'GENERAL'); }, get name() { return tr('解体屋', 'Demolisher'); }, get desc() { return tr('通算でブロックを10000個壊す', 'Break 10,000 blocks in total'); } },
+  { id: 'ranker', get g() { return tr('共通', 'GENERAL'); }, get name() { return tr('ランカー', 'Ranker'); }, get desc() { return tr('オンラインランキング(DAY)でトップ10に入る', 'Reach the top 10 in the online DAY ranking'); } }
 ];
 let troGot = {}, troStats = { plays: 0, blocks: 0 };
 try { troGot = JSON.parse(localStorage.getItem(TRO_KEY)) || {}; } catch (e) {}
@@ -1558,8 +1594,8 @@ function overHint() {
     if (state !== 'over' || submitted || lastRun !== run) return;
     rankData[run.mode] = d; rankStatus[run.mode] = 'ok';
     const better = e => run.mode === 'stage' ? e.stage > run.stage || (e.stage === run.stage && e.score >= run.score) : e.score >= run.score;
-    const t = p => { const r = d[p].entries.filter(better).length + 1; return r <= RANK_TOP ? r + '位' : '圏外'; };
-    el.textContent = '登録すると DAY ' + t('day') + ' ・ WEEK ' + t('week');
+    const t = p => { const r = d[p].entries.filter(better).length + 1; return r <= RANK_TOP ? rankTxt(r) : tr('圏外', 'unranked'); };
+    el.textContent = tr('登録すると DAY ', 'If submitted: DAY ') + t('day') + ' ・ WEEK ' + t('week');
   }).catch(() => {});
 }
 
@@ -1615,12 +1651,12 @@ async function sendEntry() {
     rankMode = lastRun.mode;
     if (shareInfo) { shareInfo.name = name; shareInfo.rank = d.rank; makeShare(); }
     $('btnEntry').hidden = true;
-    $('rEntryHint').textContent = 'ランキングに登録しました';
+    $('rEntryHint').textContent = tr('ランキングに登録しました', 'Score submitted');
     state = 'over';
     openRank('over');
   } catch (e) {
-    const msg = { name: '名前はA〜Zの3文字です', ng_name: 'その名前は使えません', too_fast: '少し待ってからもう一度送ってください', rejected: 'この記録は登録できませんでした' }[e.code];
-    $('eErr').textContent = msg || '通信できませんでした。もう一度お試しください';
+    const msg = { name: tr('名前はA〜Zの3文字です', 'Use 3 letters, A to Z'), ng_name: tr('その名前は使えません', 'That name cannot be used'), too_fast: tr('少し待ってからもう一度送ってください', 'Please wait a moment and try again'), rejected: tr('この記録は登録できませんでした', 'This score could not be submitted') }[e.code];
+    $('eErr').textContent = msg || tr('通信できませんでした。もう一度お試しください', 'Connection failed. Please try again');
     $('eErr').hidden = false;
   } finally {
     entrySending = false;
@@ -1638,14 +1674,14 @@ $('btnEntryCancel').onclick = closeEntry;
 $('btnEntryOk').onclick = sendEntry;
 
 // ランキングの画面
-const RANK_SPAN = { day: '今日 0:00から(日本時間)・毎日0:00にリセット', week: '今週 月曜 0:00から(日本時間)・毎週月曜にリセット' };
+const RANK_SPAN = { get day() { return tr('今日 0:00から(日本時間)・毎日0:00にリセット', 'Resets daily at 0:00 (Japan time)'); }, get week() { return tr('今週 月曜 0:00から(日本時間)・毎週月曜にリセット', 'Resets every Monday at 0:00 (Japan time)'); } };
 function renderRank() {
   for (const b of document.querySelectorAll('[data-rp]')) b.classList.toggle('sel', b.dataset.rp === rankTab);
   for (const b of document.querySelectorAll('[data-rmode]')) b.classList.toggle('sel', b.dataset.rmode === rankMode);
   $('rankSpan').textContent = RANK_SPAN[rankTab];
   const mine = rankMine && rankMine.mode === rankMode;
   $('rankMine').hidden = !mine;
-  if (mine) $('rankMine').innerHTML = '今回の記録 DAY <b>' + rankMine.rank.day + '位</b> ・ WEEK <b>' + rankMine.rank.week + '位</b>';
+  if (mine) $('rankMine').innerHTML = tr('今回の記録', 'This run:') + ' DAY <b>' + rankTxt(rankMine.rank.day) + '</b> ・ WEEK <b>' + rankTxt(rankMine.rank.week) + '</b>';
   const st = rankStatus[rankMode];
   const list = st === 'ok' && rankData[rankMode] ? rankData[rankMode][rankTab].entries : [];
   const meta = e => rankMode === 'stage'
@@ -1655,7 +1691,7 @@ function renderRank() {
     '<li' + (mine && e.id === rankMine.id ? ' class="me"' : '') + '><span class="no">' + (i + 1) + '</span><span class="nm">' + String(e.name).replace(/[^A-Z]/g, '') + '</span><span class="sc">' + (+e.score) + '</span><span class="meta">' + meta(e) + '</span>'
     + (rankMode === 'stage' ? '<span class="bossLine">' + (bossLine(e.bosses, e.lost) || '—') + '</span>' : '') + '</li>'
   ).join('');
-  const msg = st === 'loading' ? '読み込み中…' : st === 'error' ? 'ランキングを読み込めませんでした' : st === 'ok' && !list.length ? 'まだ記録がありません' : '';
+  const msg = st === 'loading' ? tr('読み込み中…', 'Loading…') : st === 'error' ? tr('ランキングを読み込めませんでした', 'Could not load the ranking') : st === 'ok' && !list.length ? tr('まだ記録がありません', 'No records yet') : '';
   $('rankMsg').textContent = msg;
   $('rankMsg').hidden = !msg;
 }
@@ -1725,20 +1761,20 @@ function drawShare() {
     g.textAlign = 'right';
     g.globalAlpha = 0.6; g.fillStyle = '#ece8e1'; g.font = F(500, 28); g.fillText('RANKING  ' + s.name, 1004, 1018); g.globalAlpha = 1;
     g.font = F(700, 50); g.fillStyle = '#ece8e1';
-    g.fillText('DAY ' + s.rank.day + '位', 1004, 1074);
-    g.fillText('WEEK ' + s.rank.week + '位', 1004, 1132);
+    g.fillText('DAY ' + rankTxt(s.rank.day), 1004, 1074);
+    g.fillText('WEEK ' + rankTxt(s.rank.week), 1004, 1132);
     g.textAlign = 'left';
   }
   // 時間・レベル・ブロック・カプセル
   g.fillStyle = '#ece8e1';
-  const stats = (s.label ? s.label + '   ' : '') + 'TIME ' + fmtTime(s.time) + '   LV ' + s.level + '   ブロック ' + s.blocks + '   カプセル ' + s.caps;
+  const stats = (s.label ? s.label + '   ' : '') + 'TIME ' + fmtTime(s.time) + '   LV ' + s.level + tr('   ブロック ', '   BLOCKS ') + s.blocks + tr('   カプセル ', '   CAPSULES ') + s.caps;
   let fs = 38; g.font = F(700, fs);
   while (fs > 24 && g.measureText(stats).width > 928) { fs -= 2; g.font = F(700, fs); }
   g.fillText(stats, 76, 1196);
   // 装備
   g.font = F(700, 28);
   let x = 76;
-  for (const t of (s.eqs.length ? s.eqs : ['装備なし'])) {
+  for (const t of (s.eqs.length ? s.eqs : [tr('装備なし', 'No upgrades')])) {
     const w = g.measureText(t).width + 32;
     if (x + w > 1004) break;
     g.strokeStyle = '#3a4050'; g.lineWidth = 2;
@@ -1784,12 +1820,12 @@ $('btnRankShare').onclick = shareRecord;
 
 // ===== 遊び方の画面(1ページ目: 概要、2ページ目: カプセル) =====
 const CAP_DESC = {
-  outer:   '一番外側のリングをまとめて壊す',
-  diag:    '拾った位置を通る一直線を壊す',
-  cross:   '拾った位置から十字に壊す',
-  life:    '残機が1つ増える(最大' + CFG.MAX_LIVES + ')',
-  omni:    CFG.OMNI_TIME + '秒間、パドルが1周つながる',
-  barrier: '外周に壁ができ、球を1回だけ跳ね返す'
+  get outer() { return tr('一番外側のリングをまとめて壊す', 'Breaks the whole outermost ring'); },
+  get diag() { return tr('拾った位置を通る一直線を壊す', 'Breaks a straight line through where you catch it'); },
+  get cross() { return tr('拾った位置から十字に壊す', 'Breaks a cross from where you catch it'); },
+  get life() { return tr('残機が1つ増える(最大' + CFG.MAX_LIVES + ')', 'One more life (max ' + CFG.MAX_LIVES + ')'); },
+  get omni() { return tr(CFG.OMNI_TIME + '秒間、パドルが1周つながる', 'The paddle becomes a full circle for ' + CFG.OMNI_TIME + ' s'); },
+  get barrier() { return tr('外周に壁ができ、球を1回だけ跳ね返す', 'A wall around the edge that bounces the ball back once'); }
 };
 let howPage = 0;
 function buildHowCaps() {
@@ -1811,11 +1847,11 @@ function buildHowCaps() {
 function renderHow() {
   $('howBasic').hidden = howPage !== 0;
   $('howCaps').hidden = howPage !== 1;
-  $('howTitle').textContent = howPage === 0 ? 'あそびかた' : 'カプセル';
+  $('howTitle').textContent = howPage === 0 ? tr('あそびかた', 'How to play') : tr('カプセル', 'Capsules');
   $('howDot0').classList.toggle('on', howPage === 0);
   $('howDot1').classList.toggle('on', howPage === 1);
-  $('btnHowL').textContent = howPage === 0 ? 'タイトルへ' : '前へ';
-  $('btnHowR').textContent = howPage === 0 ? '次へ' : 'タイトルへ';
+  $('btnHowL').textContent = howPage === 0 ? tr('タイトルへ', 'Title') : tr('前へ', 'Previous');
+  $('btnHowR').textContent = howPage === 0 ? tr('次へ', 'Next') : tr('タイトルへ', 'Title');
   $('how').scrollTop = 0;
 }
 $('btnHow').onclick = () => { howPage = 0; buildHowCaps(); renderHow(); show('how'); };
@@ -1836,7 +1872,7 @@ const KRAKEN_HEAD = {"w": 68, "h": 63, "eyeX": -0.07, "eyeY": 9.55, "data": "dat
 const krakenImg = new Image();
 krakenImg.src = KRAKEN_HEAD.data;
 const STAGE_BG = [['#1d2030', '#101219'], ['#14262b', '#0b1518'], ['#241b33', '#110c1a'], ['#2e1719', '#160a0b']];
-const BOSS_NAME = { emp: 'パルスコア', block: 'モノリス', cores: 'トライコア', split: 'スプリッター', hive: 'ハイヴ', pend: 'ペンデュラム', div: 'ディバイダー', kraken: 'クラーケン', shark: 'メカシャーク', whale: 'メカホエール', angler: 'メカアングラー' };
+const BOSS_NAME = { get emp() { return tr('パルスコア', 'Pulse Core'); }, get block() { return tr('モノリス', 'Monolith'); }, get cores() { return tr('トライコア', 'Tri-Core'); }, get split() { return tr('スプリッター', 'Splitter'); }, get hive() { return tr('ハイヴ', 'Hive'); }, get pend() { return tr('ペンデュラム', 'Pendulum'); }, get div() { return tr('ディバイダー', 'Divider'); }, get kraken() { return tr('クラーケン', 'Kraken'); }, get shark() { return tr('メカシャーク', 'Mecha Shark'); }, get whale() { return tr('メカホエール', 'Mecha Whale'); }, get angler() { return tr('メカアングラー', 'Mecha Angler'); } };
 const MID_BOSSES = ['emp', 'block', 'cores', 'split', 'hive', 'pend', 'div']; // 1回のプレイでこの中から3体
 const FINALS = ['kraken', 'shark', 'whale', 'angler']; // ラスボス(上から吊られて降りてくる)
 const isFinal = t => FINALS.includes(t);
@@ -1862,7 +1898,7 @@ function bossLine(bosses, lost) {
   const list = (Array.isArray(bosses) ? bosses : String(bosses || '').split(',')).filter(k => BOSS_NAME[k]);
   const parts = [];
   if (list.length) parts.push(list.map(nm).join(' / '));
-  if (BOSS_NAME[lost]) parts.push('<em>' + nm(lost) + 'で終了</em>');
+  if (BOSS_NAME[lost]) parts.push('<em>' + tr(nm(lost) + 'で終了', 'Lost to ' + nm(lost)) + '</em>');
   return parts.join(' ・ ');
 }
 let runBosses = [];
@@ -2342,7 +2378,7 @@ function playerHit() {
   bossHurt++;
   if (barrier) { barrier = false; barrierFlash = 0.4; sfx('barrier'); invuln = 0.8; return; } // バリアは敵の攻撃も1回防ぐ
   lives--; stageLost++; missFlash = 0.35; shake = 0.25; sfx('miss'); invuln = 1.5;
-  if (lives <= 0) gameOver('ボスの攻撃を受けました');
+  if (lives <= 0) gameOver(tr('ボスの攻撃を受けました', 'You were hit by the boss'));
 }
 
 // ===== 白い球とボスの当たり判定 =====
@@ -2534,13 +2570,13 @@ function bossDown() {
   sfx('burst'); sfx('lvup'); shake = 0.5;
   const [x, y] = bossCenter();
   sparks(x, y, 36, '#ffd166', 170);
-  showBanner('BOSS DOWN', '+' + bonus + ' ・ 残機+2', 1.8);
+  showBanner('BOSS DOWN', '+' + bonus + tr(' ・ 残機+2', ' ・ +2 lives'), 1.8);
   state = 'cut';
   cut = { kind: 'down', t: 0, end: isFinal(b.type) ? 2.6 : 1.4 };
 }
 function nextStage() {
   boss = null; phase = 'rings';
-  if (stage >= 4) { stageReached = 5; clearTime = elapsed; gameOver('全ステージクリア'); return; }
+  if (stage >= 4) { stageReached = 5; clearTime = elapsed; gameOver(tr('全ステージクリア', 'All stages clear')); return; }
   stage++; stageReached = stage; stageLost = 0;
   blocks = [];
   for (let s = 0; s < CFG.START_RINGS; s++) blocks.push(...newRing(s, stageHp));
@@ -2581,7 +2617,7 @@ function updateCut(dt) {
     if (Math.random() < dt * 14) { const [x, y] = bossCenter(); sparks(x + (Math.random() - 0.5) * 60, y + (Math.random() - 0.5) * 60, 4, '#ff7a45', 100); }
     if (t >= cut.end) {
       cut = null; gearOpen = 0;
-      if (TEST) { stageReached = 5; clearTime = elapsed; gameOver('ボスを倒しました'); return; }
+      if (TEST) { stageReached = 5; clearTime = elapsed; gameOver(tr('ボスを倒しました', 'Boss defeated')); return; }
       if (stage < 4) { rewardPending = true; showPicks('BOSS REWARD'); } // 中ボスを倒したら装備を1つ選んでから次へ
       else nextStage();
     }
@@ -3218,7 +3254,7 @@ function draw(now) {
     ctx.font = '500 13px "Chakra Petch", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('タップで発射', 0, Math.sin(paddleA) > 0 ? -118 : 118);
+    ctx.fillText(tr('タップで発射', 'Tap to launch'), 0, Math.sin(paddleA) > 0 ? -118 : 118);
   }
   ctx.restore();
 
@@ -3247,8 +3283,8 @@ function draw(now) {
   let x = 16;
   const chips = [];
   if (mode === 'stage' && state !== 'home') chips.push(bossBar ? [BOSS_NAME[boss.type], '#ff4d6d'] : ['STAGE ' + Math.min(stage, 4), '#ff7a45']);
-  if (omni > 0) chips.push(['全方位 ' + Math.ceil(omni), '#ffffff']);
-  if (barrier) chips.push(['バリア', '#4cc9f0']);
+  if (omni > 0) chips.push([tr('全方位 ', 'Full ') + Math.ceil(omni), '#ffffff']);
+  if (barrier) chips.push([tr('バリア', 'Barrier'), '#4cc9f0']);
   for (const k of EQ_KEYS) if (eq[k]) chips.push([EQUIP[k].short + ' ' + eq[k], null]);
   for (const [label, col] of chips) {
     const w = ctx.measureText(label).width + 16;
